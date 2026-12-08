@@ -12,6 +12,7 @@ export default function SmoothScrollProvider({ children }: { children: ReactNode
     const lenis = new Lenis({
       lerp: 0.1,
       smoothWheel: true,
+      syncTouch: false,
     });
 
     // Keep ScrollTrigger synced with Lenis

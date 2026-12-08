@@ -227,19 +227,110 @@ section {
   width: 100%;
 }
 
-/* ---------- story sections (inside the scrubber) ---------- */
-.story-sec {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 96px 0 32px;
+/* ---------- pinned scroll sequence: one 100svh stage, canvas + overlays
+   share the frame. Text never scrolls, so it can never cross the product.
+   Headline bottom-left, supporting copy bottom-right, step top-left. */
+.seq-runway {
   position: relative;
 }
 
-.story-sec.hero {
-  justify-content: flex-end;
-  padding-top: 104px;
+.seq-stage {
+  position: relative;
+  height: 100svh;
+  width: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.seq-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 900px;
+  height: 100%;
+  display: block;
+}
+
+.seq-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* First paint (before GSAP takes over): only the hero overlay shows. */
+.seq-overlay--hero {
+  opacity: 1;
+}
+
+.seq-overlay button,
+.seq-overlay a {
+  pointer-events: auto;
+}
+
+.seq-step {
+  position: absolute;
+  top: 96px;
+  left: 40px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #6b6259;
+}
+
+.seq-step b {
+  color: #b4712a;
+}
+
+.seq-head {
+  position: absolute;
+  left: 40px;
+  bottom: 48px;
+  max-width: 620px;
+}
+
+.seq-head h1,
+.seq-head h2 {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  color: #1a1512;
+}
+
+.seq-head p {
+  max-width: 520px;
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #4d463d;
+}
+
+.seq-copy {
+  position: absolute;
+  right: 40px;
+  bottom: 48px;
+  max-width: 400px;
+}
+
+.seq-copy p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #4d463d;
+}
+
+.seq-copy .specs {
+  margin-top: 16px;
+}
+
+.seq-copy .cta-row {
+  margin-top: 18px;
+}
+
+.seq-copy .scroll-hint {
+  margin-top: 18px;
 }
 
 /* Feather mask for the scrubber canvas: fades the outer edges to
@@ -268,13 +359,6 @@ section {
   }
 }
 
-.story-copy {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 20px;
-  width: 100%;
-}
-
 .kicker {
   display: block;
   font-size: 12px;
@@ -283,20 +367,6 @@ section {
   text-transform: uppercase;
   color: #b4712a;
   margin-bottom: 14px;
-}
-
-.story-copy h1,
-.story-copy h2 {
-  font-size: clamp(2.75rem, 9vw, 5.5rem);
-  color: #1a1512;
-}
-
-.story-copy p {
-  max-width: 560px;
-  margin-top: 16px;
-  font-size: 17px;
-  line-height: 1.6;
-  color: #4d463d;
 }
 
 .specs {
@@ -354,19 +424,7 @@ section {
   display: inline-block;
 }
 
-.hero-bottom {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 20px;
-  width: 100%;
-}
-
-/* ---------- lower sections (solid white, cover the sticky canvas) ---------- */
+/* ---------- lower sections (solid white, cover the pinned stage) ---------- */
 .lower {
   background: #ffffff;
   position: relative;
@@ -885,22 +943,51 @@ section {
     display: none;
   }
 
-  .story-sec {
-    padding-bottom: 24px;
+  /* Pinned stage stacks on mobile: product top, headline below it,
+     copy under that — all inside the same 100svh stage. */
+  .seq-canvas {
+    top: 64px;
+    height: 44svh;
   }
 
-  .story-copy h1,
-  .story-copy h2 {
-    font-size: clamp(2.4rem, 11vw, 3.4rem);
+  .seq-overlay {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 20px 20px;
   }
 
-  .story-copy p {
-    font-size: 15.5px;
-    margin-top: 12px;
+  .seq-step {
+    top: 80px;
+    left: 20px;
+  }
+
+  .seq-head,
+  .seq-copy {
+    position: static;
+    max-width: none;
+  }
+
+  .seq-head {
+    margin-bottom: 12px;
+  }
+
+  .seq-head h1,
+  .seq-head h2 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+  }
+
+  .seq-head p {
+    font-size: 15px;
+    margin-top: 10px;
+  }
+
+  .seq-copy p {
+    font-size: 14.5px;
   }
 
   .specs {
-    margin-top: 16px;
+    margin-top: 12px;
   }
 
   .section {

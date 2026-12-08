@@ -21,11 +21,14 @@ function Specs({ items }: { items: [string, string][] }) {
 
 export default function Home() {
   return (
-    <main>
+    <main id="top">
       <ScrollSequence frameCount={90} framePath={framePath}>
         {/* 1 — Hero */}
-        <section className="story-sec hero" id="top" aria-label="Made to melt">
-          <div className="story-copy">
+        <div className="seq-overlay seq-overlay--hero" aria-label="Made to melt">
+          <span className="seq-step">
+            <b>01</b> / 06 — Graham
+          </span>
+          <div className="seq-head">
             <span className="kicker">Warm small-batch cookies</span>
             <h1>
               Made to <em>melt,</em>
@@ -37,7 +40,7 @@ export default function Home() {
               stack.
             </p>
           </div>
-          <div className="hero-bottom">
+          <div className="seq-copy">
             <div className="cta-row">
               <button
                 type="button"
@@ -56,19 +59,20 @@ export default function Home() {
             </div>
             <span className="scroll-hint">Scroll — watch it stack</span>
           </div>
-        </section>
+        </div>
 
         {/* 2 — Layer 01 */}
-        <section
-          className="story-sec"
-          id="craft"
-          aria-label="Dark at heart"
-        >
-          <div className="story-copy">
+        <div className="seq-overlay" aria-label="Dark at heart">
+          <span className="seq-step">
+            <b>02</b> / 06 — Chocolate
+          </span>
+          <div className="seq-head">
             <span className="kicker">Layer 01 · The Base &amp; The Dark</span>
             <h2>
               Dark at <em>heart,</em>
             </h2>
+          </div>
+          <div className="seq-copy">
             <p>
               Everything stands on a honey graham cookie base — then a full
               disc of 72% Belgian dark is melted and poured over it warm, so
@@ -82,18 +86,20 @@ export default function Home() {
               ]}
             />
           </div>
-        </section>
+        </div>
 
         {/* 3 — Layer 02 */}
-        <section
-          className="story-sec"
-          aria-label="Toasted to perfection"
-        >
-          <div className="story-copy">
+        <div className="seq-overlay" aria-label="Toasted to perfection">
+          <span className="seq-step">
+            <b>03</b> / 06 — Marshmallow
+          </span>
+          <div className="seq-head">
             <span className="kicker">Layer 02 · The Torch</span>
             <h2>
               Toasted to <em>perfection,</em>
             </h2>
+          </div>
+          <div className="seq-copy">
             <p>
               A thick slab of marshmallow lands on the chocolate, torched to
               order until the top blisters gold and the centre turns to
@@ -107,15 +113,20 @@ export default function Home() {
               ]}
             />
           </div>
-        </section>
+        </div>
 
         {/* 4 — Layer 03 */}
-        <section className="story-sec" aria-label="The perfect stack">
-          <div className="story-copy">
+        <div className="seq-overlay" aria-label="The perfect stack">
+          <span className="seq-step">
+            <b>04</b> / 06 — Cap
+          </span>
+          <div className="seq-head">
             <span className="kicker">Layer 03 · The Cap</span>
             <h2>
               The perfect <em>stack,</em>
             </h2>
+          </div>
+          <div className="seq-copy">
             <p>
               One final cookie goes on warm — brown butter chocolate chip,
               Maldon flakes on top — and presses the whole stack together.
@@ -129,15 +140,20 @@ export default function Home() {
               ]}
             />
           </div>
-        </section>
+        </div>
 
         {/* 5 — Texture */}
-        <section className="story-sec" aria-label="Feel the melt">
-          <div className="story-copy">
+        <div className="seq-overlay" aria-label="Feel the melt">
+          <span className="seq-step">
+            <b>05</b> / 06 — Melt
+          </span>
+          <div className="seq-head">
             <span className="kicker">The Texture</span>
             <h2>
               Feel the <em>melt,</em>
             </h2>
+          </div>
+          <div className="seq-copy">
             <p>
               Split it and the centre gives: chocolate gloss, marshmallow
               pull, graham crunch holding the edges. Warm isn&rsquo;t a serving
@@ -151,15 +167,20 @@ export default function Home() {
               ]}
             />
           </div>
-        </section>
+        </div>
 
         {/* 6 — Reveal */}
-        <section className="story-sec" aria-label="Impossible to resist">
-          <div className="story-copy">
+        <div className="seq-overlay" aria-label="Impossible to resist">
+          <span className="seq-step">
+            <b>06</b> / 06 — Reveal
+          </span>
+          <div className="seq-head">
             <span className="kicker">The Reveal</span>
             <h2>
               Impossible to <em>resist.</em>
             </h2>
+          </div>
+          <div className="seq-copy">
             <p>
               That&rsquo;s the stack — baked at 6 AM, gone by the weekend.
               Build your box below: six or twelve, mixed any way you like,
@@ -172,7 +193,7 @@ export default function Home() {
               </span>
             </div>
           </div>
-        </section>
+        </div>
       </ScrollSequence>
 
       {/* ---- everything below the story scrolls normally ---- */}

@@ -8,7 +8,7 @@ gsap.registerPlugin(ScrollTrigger);
 interface ScrollSequenceProps {
   frameCount: number; // e.g., 90
   framePath: (index: number) => string; // e.g., (i) => `/frames/frame_${String(i + 1).padStart(4, "0")}.webp`
-  children: React.ReactNode; // Your normal scrolling story sections
+  children: React.ReactNode; // Six overlay headlines, absolutely positioned in the pinned stage
 }
 
 export default function ScrollSequence({
@@ -27,17 +27,34 @@ export default function ScrollSequence({
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    const images: HTMLImageElement[] = [];
+    const images: (HTMLImageElement | undefined)[] = new Array(frameCount);
+    const loaded: boolean[] = new Array(frameCount).fill(false);
     const playhead = { frame: 0 };
     let lastDrawn = -1;
 
+    // Draw the nearest LOADED frame to the requested index, so scrubbing
+    // never blanks the canvas while frames are still arriving.
     const render = (index: number, force = false) => {
       const clamped = Math.max(0, Math.min(frameCount - 1, index));
-      if (!force && clamped === lastDrawn) return;
-      const img = images[clamped];
+      let best = -1;
+      for (let d = 0; d < frameCount; d++) {
+        const lo = clamped - d;
+        const hi = clamped + d;
+        if (lo >= 0 && loaded[lo]) {
+          best = lo;
+          break;
+        }
+        if (hi < frameCount && loaded[hi]) {
+          best = hi;
+          break;
+        }
+      }
+      if (best < 0) return;
+      if (!force && best === lastDrawn) return;
+      const img = images[best];
       if (!img || !img.complete || img.naturalWidth === 0) return;
 
-      lastDrawn = clamped;
+      lastDrawn = best;
       const cw = canvas.width;
       const ch = canvas.height;
       ctx.clearRect(0, 0, cw, ch);
@@ -60,68 +77,147 @@ export default function ScrollSequence({
       render(Math.round(playhead.frame), true);
     };
 
-    // Preload all frames
-    for (let i = 0; i < frameCount; i++) {
-      const img = new Image();
-      img.src = framePath(i);
-      if (i === 0) {
-        img.onload = () => {
-          sizeCanvas();
-          render(0, true);
-        };
-      }
-      images.push(img);
+    // Loading: frame 0 first (drawn on its own load), then coarse every
+    // 8th frame, then fill the rest in batches of 8 concurrent.
+    const queue: number[] = [];
+    for (let i = 8; i < frameCount; i += 8) queue.push(i);
+    for (let i = 1; i < frameCount; i++) {
+      if (i % 8 !== 0) queue.push(i);
     }
+    let inFlight = 0;
+    const pump = () => {
+      while (inFlight < 8 && queue.length > 0) {
+        const i = queue.shift() as number;
+        inFlight++;
+        const img = new Image();
+        images[i] = img;
+        img.onload = () => {
+          loaded[i] = true;
+          inFlight--;
+          pump();
+        };
+        img.onerror = () => {
+          inFlight--;
+          pump();
+        };
+        img.src = framePath(i);
+      }
+    };
+
+    const first = new Image();
+    images[0] = first;
+    first.onload = () => {
+      loaded[0] = true;
+      sizeCanvas();
+      render(0, true);
+      pump();
+    };
+    first.onerror = () => pump();
+    first.src = framePath(0);
 
     sizeCanvas();
     window.addEventListener("resize", sizeCanvas);
+    if (document.fonts) {
+      document.fonts.ready.then(() => ScrollTrigger.refresh()).catch(() => {});
+    }
 
     const gsapCtx = gsap.context(() => {
-      gsap.to(playhead, {
-        frame: frameCount - 1,
-        snap: "frame",
+      const overlays = gsap.utils.toArray<HTMLElement>(
+        ".seq-overlay",
+        container
+      );
+      // Only the hero overlay is visible at load; the rest fade in on the timeline.
+      gsap.set(overlays, { autoAlpha: 0 });
+      if (overlays[0]) gsap.set(overlays[0], { autoAlpha: 1 });
+
+      // ONE timeline, ONE playhead: the frame tween and every headline
+      // tween live here, so a headline lands exactly when its layer lands.
+      // Labels sit at the landing frames (progress = frame / 89):
+      // base grounded = 0, chocolate visible = 9, marshmallow lands = 39,
+      // cap lands = 79, melt = 85, reveal = 89. The 0.2 tail after the
+      // frame tween ends is the reveal hold (frame stays 89, headline 6
+      // stays fully visible so the CTA can be read and clicked).
+      const tl = gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: {
+          trigger: container,
+          start: "top top",
+          end: "+=600%",
+          pin: true,
+          anticipatePin: 1,
+          scrub: 0.5,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      tl.addLabel("base", 0);
+      tl.addLabel("choc", 9 / 89);
+      tl.addLabel("mallow", 39 / 89);
+      tl.addLabel("cap", 79 / 89);
+      tl.addLabel("melt", 85 / 89);
+      tl.addLabel("reveal", 1);
+
+      tl.to(
+        playhead,
+        {
+          frame: frameCount - 1,
+          duration: 1,
+          ease: "none",
+          snap: { frame: 1 },
+          onUpdate: () => render(Math.round(playhead.frame)),
+        },
+        0
+      );
+
+      // Headline cross-fades: each headline fades in just before its label,
+      // is at full opacity exactly on the label, holds, then cross-fades
+      // into the next one — never a dead gap, never two at full opacity.
+      // Only transform + opacity/autoAlpha are animated, never layout.
+      const fadeIn = (el: HTMLElement, at: string, dur: number) =>
+        tl.fromTo(
+          el,
+          { autoAlpha: 0, y: 24 },
+          { autoAlpha: 1, y: 0, duration: dur },
+          at
+        );
+      const fadeOut = (el: HTMLElement, at: string, dur: number) =>
+        tl.to(el, { autoAlpha: 0, y: -14, duration: dur }, at);
+
+      if (overlays[0]) fadeOut(overlays[0], "choc-=0.03", 0.03);
+      if (overlays[1]) {
+        fadeIn(overlays[1], "choc-=0.03", 0.03);
+        fadeOut(overlays[1], "mallow-=0.03", 0.03);
+      }
+      if (overlays[2]) {
+        fadeIn(overlays[2], "mallow-=0.03", 0.03);
+        fadeOut(overlays[2], "cap-=0.03", 0.03);
+      }
+      if (overlays[3]) {
+        fadeIn(overlays[3], "cap-=0.03", 0.03);
+        fadeOut(overlays[3], "melt-=0.03", 0.03);
+      }
+      if (overlays[4]) {
+        fadeIn(overlays[4], "melt-=0.03", 0.03);
+        fadeOut(overlays[4], "reveal-=0.015", 0.015);
+      }
+      if (overlays[5]) fadeIn(overlays[5], "reveal-=0.015", 0.015);
+
+      // Reveal hold: frame stays at 89 while headline 6 holds fully visible.
+      tl.to({}, { duration: 0.2 }, 1);
+
+      // Slow product scale keeps the static holds alive (the frame barely
+      // changes during a hold, but the product breathes and the text moves).
+      gsap.to(canvas, {
+        scale: 1.05,
+        transformOrigin: "50% 55%",
         ease: "none",
         scrollTrigger: {
           trigger: container,
           start: "top top",
-          end: "bottom bottom",
-          scrub: 0.5, // smooth catch-up without locking the page
+          end: "+=600%",
+          scrub: 0.5,
           invalidateOnRefresh: true,
         },
-        onUpdate: () => render(Math.round(playhead.frame)),
-      });
-
-      // Fade each section's copy in the bottom zone, below the top-anchored
-      // product. The copy is below the product and fully readable for
-      // trigger progress ~0.40-0.50 on desktop and mobile, and fully faded
-      // before its top can reach the product, so it never crosses the
-      // product: fade in over progress 0.32-0.40, hold, fade out 0.50-0.55.
-      // At scroll 0 the hero is at progress ~0.5, i.e. opacity 1, so the
-      // hero copy is visible on load. The final hold tween pins the
-      // timeline duration to 1, so the positions below equal ScrollTrigger
-      // progress.
-      gsap.utils.toArray<HTMLElement>(".story-sec").forEach((sec) => {
-        const targets = Array.from(
-          sec.querySelectorAll<HTMLElement>(".story-copy, .hero-bottom")
-        );
-        if (!targets.length) return;
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: sec,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.3,
-            invalidateOnRefresh: true,
-          },
-        });
-        tl.fromTo(
-          targets,
-          { opacity: 0 },
-          { opacity: 1, duration: 0.08 },
-          0.32
-        )
-          .to(targets, { opacity: 0, duration: 0.05 }, 0.5)
-          .to(targets, { opacity: 0, duration: 0.45 }, 0.55);
       });
     }, container);
 
@@ -132,20 +228,13 @@ export default function ScrollSequence({
   }, [frameCount, framePath]);
 
   return (
-    <div ref={containerRef} className="relative w-full">
-      {/* Sticky full-viewport product stage (uses 100svh for zero mobile jump).
-          Product is top-anchored: the canvas occupies the top zone
-          (max 55svh desktop / 42svh mobile) so the story copy in the bottom
-          zone never has to cross it. */}
-      <div className="sticky top-0 h-[100svh] w-full pointer-events-none flex items-start justify-center pt-[76px] z-0">
-        <canvas
-          ref={canvasRef}
-          className="scrub-canvas w-full h-full max-w-[900px] max-h-[42svh] md:max-h-[55svh]"
-        />
+    <div ref={containerRef} id="craft" className="seq-runway relative w-full">
+      {/* One pinned 100svh stage: canvas + all six headline overlays share
+          the frame. Text never scrolls, so it can never cross the product. */}
+      <div className="seq-stage">
+        <canvas ref={canvasRef} className="seq-canvas scrub-canvas" />
+        {children}
       </div>
-
-      {/* Normal scrolling content sections layered cleanly over the sticky stage */}
-      <div className="relative z-10 -mt-[100svh]">{children}</div>
     </div>
   );
 }
