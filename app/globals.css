@@ -238,8 +238,34 @@ section {
 }
 
 .story-sec.hero {
-  justify-content: space-between;
+  justify-content: flex-end;
   padding-top: 104px;
+}
+
+/* Feather mask for the scrubber canvas: fades the outer edges to
+   transparent so no hard frame edge can survive at the canvas boundary
+   (and softens the descending layers' top cut). The product is centred
+   with wide white margins, so the feather never touches it. */
+.scrub-canvas {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%);
+  mask-composite: intersect;
+}
+
+@media (max-width: 767px) {
+  .scrub-canvas {
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
+      linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+    mask-image:
+      linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
+      linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  }
 }
 
 .story-copy {

@@ -91,13 +91,15 @@ export default function ScrollSequence({
         onUpdate: () => render(Math.round(playhead.frame)),
       });
 
-      // Fade each section's copy so it never crosses the centred product.
-      // The copy sits at the bottom of its 100svh section: it is at the
-      // viewport bottom (readable, below the product) around trigger
-      // progress 0.5-0.6 and reaches the product centre around 0.75, so it
-      // fades in over progress 0.45-0.55, holds, and is gone by 0.72.
-      // The final hold tween pins the timeline duration to 1, so the
-      // positions below equal ScrollTrigger progress.
+      // Fade each section's copy in the bottom zone, below the top-anchored
+      // product. The copy is below the product and fully readable for
+      // trigger progress ~0.40-0.50 on desktop and mobile, and fully faded
+      // before its top can reach the product, so it never crosses the
+      // product: fade in over progress 0.32-0.40, hold, fade out 0.50-0.55.
+      // At scroll 0 the hero is at progress ~0.5, i.e. opacity 1, so the
+      // hero copy is visible on load. The final hold tween pins the
+      // timeline duration to 1, so the positions below equal ScrollTrigger
+      // progress.
       gsap.utils.toArray<HTMLElement>(".story-sec").forEach((sec) => {
         const targets = Array.from(
           sec.querySelectorAll<HTMLElement>(".story-copy, .hero-bottom")
@@ -115,11 +117,11 @@ export default function ScrollSequence({
         tl.fromTo(
           targets,
           { opacity: 0 },
-          { opacity: 1, duration: 0.1 },
-          0.45
+          { opacity: 1, duration: 0.08 },
+          0.32
         )
-          .to(targets, { opacity: 0, duration: 0.07 }, 0.65)
-          .to(targets, { opacity: 0, duration: 0.28 }, 0.72);
+          .to(targets, { opacity: 0, duration: 0.05 }, 0.5)
+          .to(targets, { opacity: 0, duration: 0.45 }, 0.55);
       });
     }, container);
 
@@ -131,11 +133,14 @@ export default function ScrollSequence({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      {/* Sticky full-viewport product stage (uses 100svh for zero mobile jump) */}
-      <div className="sticky top-0 h-[100svh] w-full pointer-events-none flex items-center justify-center z-0">
+      {/* Sticky full-viewport product stage (uses 100svh for zero mobile jump).
+          Product is top-anchored: the canvas occupies the top zone
+          (max 55svh desktop / 42svh mobile) so the story copy in the bottom
+          zone never has to cross it. */}
+      <div className="sticky top-0 h-[100svh] w-full pointer-events-none flex items-start justify-center pt-[76px] z-0">
         <canvas
           ref={canvasRef}
-          className="w-full h-full max-w-[900px] max-h-[85svh]"
+          className="scrub-canvas w-full h-full max-w-[900px] max-h-[42svh] md:max-h-[55svh]"
         />
       </div>
 
