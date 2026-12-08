@@ -252,12 +252,23 @@
     .stage{
       left:0;right:0;width:100%;max-width:none;
       top:72px;height:46svh;align-items:center;
+      /* solid cream band: identical to the page background, so the stage
+         still blends in invisibly — but copy scrolling beneath the band
+         is masked by it, never overlapped by the product or the pill */
+      background:var(--cream);
+      box-shadow:0 14px 28px -16px rgba(30,22,17,.16);
     }
     .stack{width:min(236px,60vw)}
     .stage-cap{top:auto;bottom:8px}
     .stage-cap .cap-label{font-size:.7rem;padding:6px 11px}
-    .story-sec{align-items:flex-end;padding:calc(72px + 46svh + 34px) 20px 44px;min-height:100svh}
-    .layer-sec{min-height:112svh}
+    .story-sec{align-items:flex-start;padding:calc(72px + 46svh + 30px) 20px 44px;min-height:100svh}
+    .layer-sec{min-height:178svh}
+    /* the copy sticks in the clear zone below the stage band for the whole
+       time its section is on screen, then scrolls away with its section —
+       at no scroll offset does it rise into the product / pill band */
+    .story-in{position:sticky;top:calc(72px + 46svh + 30px)}
+    .hero-sec{align-items:flex-end}
+    .hero-sec .story-in{position:static}
     .story-copy{max-width:100%}
     .story-copy h1{font-size:clamp(2.3rem,10.5vw,3rem)}
     .story-copy h2{font-size:clamp(1.9rem,8.4vw,2.6rem)}
@@ -625,14 +636,17 @@
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* seat = resting centre offset (× stack width, + is down)
-     off  = exploded offset at progress 0 (× stack width, − is up)
-     win  = story-progress window in which this layer lands               */
+     off  = exploded offset at progress 0 (× stack width, − is up)        */
   var CONF = [
-    { seat: 0.26, off: 0.10, win: [0.00, 0.16], rot: 0 },   /* base       */
-    { seat: 0.09, off: -0.17, win: [0.18, 0.40], rot: 0 },  /* chocolate  */
-    { seat: -0.08, off: -0.34, win: [0.43, 0.65], rot: 0 }, /* marshmallow*/
-    { seat: -0.25, off: -0.52, win: [0.68, 0.90], rot: -5 } /* cap        */
+    { seat: 0.26, off: 0.10, rot: 0 },   /* base       */
+    { seat: 0.09, off: -0.17, rot: 0 },  /* chocolate  */
+    { seat: -0.08, off: -0.34, rot: 0 }, /* marshmallow*/
+    { seat: -0.25, off: -0.52, rot: -5 } /* cap        */
   ];
+  /* Landing windows are derived from the real section offsets (see
+     computeWins below), so each layer lands across its own stretch of
+     the story at any viewport size. These are only a pre-measure seed.  */
+  var wins = [[0,0.16],[0.18,0.40],[0.43,0.65],[0.68,0.90]];
   var LABELS = [
     "Four layers · one stack",
     "Layer 01 — Honey Graham Base",
@@ -651,18 +665,44 @@
 
   var storySecs = story.children;
 
+  var headings = [];
+  for (var hi=0; hi<storySecs.length; hi++) headings.push(storySecs[hi].querySelector("h1, h2"));
+
+  /* Layer i lands across section i's own scroll span: window = the inset
+     span between this section's top reaching the viewport top and the
+     next section's top doing the same (progress p at those moments).    */
+  function computeWins(){
+    var total = story.offsetHeight - window.innerHeight;
+    if (total <= 0) return;
+    var pts = [];
+    for (var k=0;k<storySecs.length;k++){
+      pts.push(clamp01((storySecs[k].offsetTop - story.offsetTop) / total));
+    }
+    pts.push(1);
+    for (var i=0;i<4;i++){
+      var span = pts[i+1] - pts[i];
+      wins[i] = [pts[i] + span*0.08, pts[i] + span*0.88];
+    }
+  }
+  computeWins();
+  window.addEventListener("resize", computeWins);
+  window.addEventListener("load", computeWins);
+
   function measure(){
     var vh = window.innerHeight;
     var rect = story.getBoundingClientRect();
     var total = story.offsetHeight - vh;
     var p = total > 0 ? clamp01(-rect.top / total) : 0;
-    /* exit: once the story is done, glide the stage up & out over ~0.8 viewport */
-    var exit = clamp01((p >= 1 ? (-rect.top - total) : 0) / (vh * 0.8));
-    /* active section = last one whose top has risen into the reading zone;
-       the caption names this section, so it can never run ahead of the copy */
-    var step = 0, th = vh * 0.2;
+    /* exit: once the story is done, glide the stage up & out
+       (faster on mobile so the band clears before the next text rises) */
+    var exitSpan = vh * (window.innerWidth <= 820 ? 0.4 : 0.8);
+    var exit = clamp01((p >= 1 ? (-rect.top - total) : 0) / exitSpan);
+    /* active section = last one whose HEADING has entered the viewport.
+       The caption switches the moment the next layer's heading appears
+       at the bottom of the screen, so it never lags behind the copy.    */
+    var step = 0;
     for (var si = 0; si < storySecs.length; si++){
-      if (storySecs[si].getBoundingClientRect().top <= th) step = si;
+      if (headings[si].getBoundingClientRect().top < vh - 2) step = si;
     }
     return { p: p, exit: exit, step: step };
   }
@@ -676,7 +716,7 @@
     var landed = 0;
     for (var i=0; i<4; i++){
       var c = CONF[i];
-      var t = clamp01((p - c.win[0]) / (c.win[1] - c.win[0]));
+      var t = clamp01((p - wins[i][0]) / (wins[i][1] - wins[i][0]));
       var e = (i === 3) ? easeOutBack(t) : easeOutCubic(t);
       if (t >= 0.98) landed++;
       var y = (c.seat + c.off * (1 - e)) * unit;
@@ -689,7 +729,7 @@
         "translate(-50%,-50%) translateY(" + y.toFixed(1) + "px) rotate(" + r.toFixed(2) + "deg)";
     }
     /* ground shadow follows the base and tightens as the stack lands */
-    var baseT = clamp01((p - CONF[0].win[0]) / (CONF[0].win[1] - CONF[0].win[0]));
+    var baseT = clamp01((p - wins[0][0]) / (wins[0][1] - wins[0][0]));
     var baseE = easeOutCubic(baseT);
     var baseY = (CONF[0].seat + CONF[0].off * (1 - baseE)) * unit;
     var baseHalf = (layerEls[0].offsetHeight / 2 || 100);
