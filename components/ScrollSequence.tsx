@@ -37,16 +37,20 @@ export default function ScrollSequence({
     let lastDrawn = -1;
     let isDesktop = window.innerWidth > 900;
 
-    // Step indicator text, driven by the frame playhead: the step changes
-    // exactly when its headline reaches full opacity (the label frames),
-    // so it always matches the visible headline, in either scroll direction.
+    // Step indicator text, driven by the frame playhead. The step flips at
+    // the MIDPOINT of each headline's fade-in (label frame minus half the
+    // fade duration), i.e. when the incoming headline becomes the dominant
+    // visible one — so the step always matches the headline you are reading,
+    // in either scroll direction. Flipping at the label itself made the step
+    // lag one beat behind: the headline is already near full opacity during
+    // its fade-in, before the label frame is reached.
     const STEP_LABELS: [number, string, string][] = [
       [0, "01", "THE BASE"],
-      [9, "02", "CHOCOLATE"],
-      [35, "03", "MARSHMALLOW"],
-      [79, "04", "CAP"],
-      [85, "05", "MELT"],
-      [89, "06", "REVEAL"],
+      [7, "02", "CHOCOLATE"],
+      [28, "03", "MARSHMALLOW"],
+      [64, "04", "CAP"],
+      [83, "05", "MELT"],
+      [88, "06", "REVEAL"],
     ];
     let currentStep = 0;
     const updateStep = (frame: number) => {
@@ -176,11 +180,17 @@ export default function ScrollSequence({
 
       // ONE timeline, ONE playhead: the frame tween and every headline
       // tween live here, so a headline lands exactly when its layer lands.
-      // Labels sit at the VISUAL landing frames (progress = frame / 89),
-      // measured from the frames themselves: the marshmallow's top edge
-      // stops descending at frame 35 (first contact ~34; frames 35–39 are
-      // the squish/settle, near-invisible motion), the cap's top edge stops
-      // at frame 79. Base grounded = 0, chocolate visible = 9, melt = 85,
+      // Labels sit at the CONTACT frames (progress = frame / 89) — the
+      // moment the descending layer first touches the one below, measured
+      // from the gap closing in the frames themselves — NOT at the settle
+      // frames where the top edge stops moving. The user perceives the
+      // landing at contact: the marshmallow gap closes at frame 30 (its
+      // top edge keeps squishing until 35), the cap gap closes at frame 66
+      // (its top edge keeps settling until 79). Labelling the settle frames
+      // made the headlines lag the landings by ~250px (mallow) and ~750px
+      // (cap) of scroll — the browser's perceived landing positions
+      // (~1700px = frame 30, ~3700px = frame 66) match the contact frames
+      // exactly. Base grounded = 0, chocolate visible = 9, melt = 85,
       // reveal = 89. The 0.2 tail after the frame tween ends is the reveal
       // hold (frame stays 89, headline 6 stays fully visible so the CTA
       // can be read and clicked).
@@ -199,8 +209,8 @@ export default function ScrollSequence({
 
       tl.addLabel("base", 0);
       tl.addLabel("choc", 9 / 89);
-      tl.addLabel("mallow", 35 / 89);
-      tl.addLabel("cap", 79 / 89);
+      tl.addLabel("mallow", 30 / 89);
+      tl.addLabel("cap", 66 / 89);
       tl.addLabel("melt", 85 / 89);
       tl.addLabel("reveal", 1);
 
@@ -220,14 +230,19 @@ export default function ScrollSequence({
         0
       );
 
-      // Sequential cross-fade, IN PLACE: the outgoing headline fades to 0
-      // (pure opacity, no y move) and only then does the incoming fade in
+      // Cross-fade, IN PLACE, with a slight overlap: the outgoing headline
+      // fades to 0 (pure opacity, no y move) while the incoming fades in
       // (small rise, identical for every overlay, so they track the same
-      // path). The two are never legible at once, and every overlay
-      // occupies the exact same slot — no letter-on-letter collision.
-      // Each fade-in ENDS exactly on its label, so the headline is at full
-      // opacity the moment its layer lands. Only transform + opacity /
-      // autoAlpha are animated, never layout.
+      // path). The fade-in starts 0.01 of the timeline before the fade-out
+      // ends, so the two overlap for ~50px of scroll as a soft
+      // cross-dissolve in the exact same slot — the corner is never blank,
+      // and the two are never both legible at once, so no letter-on-letter
+      // collision. A fully sequential swap left a ~50–100px dead zone with
+      // the corner empty. Each fade-in ENDS exactly on its label, so the
+      // headline is at full opacity the moment its layer lands. Only
+      // transform + opacity / autoAlpha are animated, never layout. (The
+      // melt→reveal swap keeps the shorter sequential timing: that beat is
+      // only 4 frames long, so its hold is short.)
       const fadeIn = (el: HTMLElement, at: string, dur: number) =>
         tl.fromTo(
           el,
@@ -240,22 +255,22 @@ export default function ScrollSequence({
 
       if (overlays[0]) fadeOut(overlays[0], "choc-=0.05", 0.025);
       if (overlays[1]) {
-        fadeIn(overlays[1], "choc-=0.025", 0.025);
+        fadeIn(overlays[1], "choc-=0.035", 0.035);
         fadeOut(overlays[1], "mallow-=0.05", 0.025);
       }
       if (overlays[2]) {
-        fadeIn(overlays[2], "mallow-=0.025", 0.025);
+        fadeIn(overlays[2], "mallow-=0.035", 0.035);
         fadeOut(overlays[2], "cap-=0.05", 0.025);
       }
       if (overlays[3]) {
-        fadeIn(overlays[3], "cap-=0.025", 0.025);
+        fadeIn(overlays[3], "cap-=0.035", 0.035);
         fadeOut(overlays[3], "melt-=0.05", 0.025);
       }
       if (overlays[4]) {
-        fadeIn(overlays[4], "melt-=0.025", 0.025);
+        fadeIn(overlays[4], "melt-=0.035", 0.035);
         fadeOut(overlays[4], "reveal-=0.03", 0.015);
       }
-      if (overlays[5]) fadeIn(overlays[5], "reveal-=0.015", 0.015);
+      if (overlays[5]) fadeIn(overlays[5], "reveal-=0.02", 0.02);
 
       // Reveal hold: frame stays at 89 while headline 6 holds fully visible.
       tl.to({}, { duration: 0.2 }, 1);
