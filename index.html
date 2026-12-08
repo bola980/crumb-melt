@@ -251,13 +251,13 @@
   @media (max-width:820px){
     .stage{
       left:0;right:0;width:100%;max-width:none;
-      top:58px;height:52svh;align-items:flex-start;padding-top:2svh;
+      top:72px;height:46svh;align-items:center;
     }
-    .stack{width:min(300px,72vw)}
-    .stage-cap{bottom:auto;top:calc(52svh - 6px)}
+    .stack{width:min(236px,60vw)}
+    .stage-cap{top:auto;bottom:8px}
     .stage-cap .cap-label{font-size:.7rem;padding:6px 11px}
-    .story-sec{align-items:flex-end;padding:62svh 20px 44px;min-height:100svh}
-    .layer-sec{min-height:104svh}
+    .story-sec{align-items:flex-end;padding:calc(72px + 46svh + 34px) 20px 44px;min-height:100svh}
+    .layer-sec{min-height:112svh}
     .story-copy{max-width:100%}
     .story-copy h1{font-size:clamp(2.3rem,10.5vw,3rem)}
     .story-copy h2{font-size:clamp(1.9rem,8.4vw,2.6rem)}
@@ -647,7 +647,9 @@
   function easeOutCubic(t){ return 1 - Math.pow(1-t, 3); }
   function easeOutBack(t){ var s = 1.35; var u = t-1; return 1 + (s+1)*u*u*u + s*u*u; }
 
-  var target = 0, cur = 0, lastStep = -1, lastExit = -1;
+  var target = 0, cur = 0, lastStep = -1, lastExit = -1, lastLanded = -1;
+
+  var storySecs = story.children;
 
   function measure(){
     var vh = window.innerHeight;
@@ -656,12 +658,21 @@
     var p = total > 0 ? clamp01(-rect.top / total) : 0;
     /* exit: once the story is done, glide the stage up & out over ~0.8 viewport */
     var exit = clamp01((p >= 1 ? (-rect.top - total) : 0) / (vh * 0.8));
-    return { p: p, exit: exit };
+    /* active section = last one whose top has risen into the reading zone;
+       the caption names this section, so it can never run ahead of the copy */
+    var step = 0, th = vh * 0.2;
+    for (var si = 0; si < storySecs.length; si++){
+      if (storySecs[si].getBoundingClientRect().top <= th) step = si;
+    }
+    return { p: p, exit: exit, step: step };
   }
 
-  function render(p, exit){
+  function render(p, exit, step){
     var unit = stack.clientWidth || 300;
     var stageH = stage.clientHeight || window.innerHeight;
+    /* stack centre measured inside the stage, so the clamp below is true
+       wherever the stack actually sits (centred on desktop, band on mobile) */
+    var stackC = stack.offsetTop + stack.offsetHeight / 2;
     var landed = 0;
     for (var i=0; i<4; i++){
       var c = CONF[i];
@@ -669,9 +680,9 @@
       var e = (i === 3) ? easeOutBack(t) : easeOutCubic(t);
       if (t >= 0.98) landed++;
       var y = (c.seat + c.off * (1 - e)) * unit;
-      /* never let a floating layer leave the stage box */
+      /* never let a floating layer leave the stage box (or reach the header) */
       var half = layerEls[i].offsetHeight / 2 || 60;
-      var minY = -stageH/2 + half + 10, maxY = stageH/2 - half - 10;
+      var minY = -stackC + half + 12, maxY = (stageH - stackC) - half - 12;
       if (y < minY) y = minY; if (y > maxY) y = maxY;
       var r = c.rot * (1 - e);
       layerEls[i].style.transform =
@@ -694,11 +705,9 @@
       stage.style.visibility = exit >= 1 ? "hidden" : "visible";
     }
 
-    /* caption + dots follow whichever layer is landing */
-    var step = p < 0.10 ? 0 : landed >= 4 ? 4 : Math.min(4, landed + 1);
-    if (p >= 0.97) step = 4;
-    if (step !== lastStep){
-      lastStep = step;
+    /* caption follows the section on screen; dots track layers landed */
+    if (step !== lastStep || landed !== lastLanded){
+      lastStep = step; lastLanded = landed;
       capLabel.textContent = LABELS[step];
       for (var d=0; d<4; d++) capDots[d].className = d < landed ? "on" : "";
     }
@@ -709,7 +718,7 @@
     target = m.p;
     cur += (target - cur) * (reduced ? 1 : 0.12);
     if (Math.abs(target - cur) < 0.0004) cur = target;
-    render(cur, m.exit);
+    render(cur, m.exit, m.step);
     header.classList.toggle("scrolled", window.scrollY > 30);
     requestAnimationFrame(frame);
   }
