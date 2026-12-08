@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 /* CRUMB & MELT — white seamless theme.
    Page background #FFFFFF matches the studio video frames 100%,
    so the canvas scrubber has no visible frame edge anywhere. */
@@ -82,9 +84,7 @@ section {
   left: 0;
   right: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: #ffffff;
   border-bottom: 1px solid #ece5d9;
 }
 
