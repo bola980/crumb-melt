@@ -68,9 +68,9 @@ export default function Home() {
           </div>
           <div className="seq-copy">
             <p>
-              Everything stands on a honey graham cookie base — then a full
-              disc of 72% Belgian dark is melted and poured over it warm, so
-              it runs down the sides and pools in every crack of the graham.
+              Everything stands on a honey graham base with the chocolate
+              already spread — a full disc of 72% Belgian dark, warm and
+              pooled in every crack of the graham.
             </p>
             <Specs
               items={[
