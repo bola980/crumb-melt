@@ -46,10 +46,10 @@ export default function ScrollSequence({
     // its fade-in, before the label frame is reached.
     const STEP_LABELS: [number, string, string][] = [
       [0, "01", "THE BASE"],
-      [7, "02", "CHOCOLATE"],
-      [29, "03", "MARSHMALLOW"],
-      [67, "04", "CAP"],
-      [83, "05", "MELT"],
+      [8, "02", "CHOCOLATE"],
+      [30, "03", "MARSHMALLOW"],
+      [68, "04", "CAP"],
+      [84, "05", "MELT"],
       [88, "06", "REVEAL"],
     ];
     let currentStep = 0;
@@ -233,14 +233,16 @@ export default function ScrollSequence({
       // outgoing headline fades to 0 (pure opacity, no y move, 0.02) and
       // the incoming starts fading in (small rise, identical for every
       // overlay) the instant the fade-out ends — never two legible
-      // headlines at once, never a blank corner for more than an instant.
+      // headlines at once. The fade-in is deliberately SHORT (0.02 = 100px
+      // of scroll) so the incoming reaches visible opacity within ~50px of
+      // the handover: the previous 0.035 fade-in left a blank beat at the
+      // first and last swaps (hero fully out, next still near 0 opacity).
       // Each fade-in ENDS exactly on its label, so the headline is at full
       // opacity the moment its layer lands. The previous round's soft
       // cross-dissolve (fade-in starting before the fade-out ended) put
       // two headlines on screen at once on 3 of 5 swaps — live-verified
       // regression — so there is no overlap here, by design. Only transform
-      // + opacity / autoAlpha are animated, never layout. (The melt→reveal
-      // swap keeps the shorter timing: that beat is only 4 frames long.)
+      // + opacity / autoAlpha are animated, never layout.
       const fadeIn = (el: HTMLElement, at: string, dur: number) =>
         tl.fromTo(
           el,
@@ -252,22 +254,22 @@ export default function ScrollSequence({
         tl.to(el, { autoAlpha: 0, duration: dur }, at);
 
       // Fade-out ends exactly where the next fade-in starts:
-      // fadeOut at label-0.055 (dur 0.02) ends at label-0.035 = fadeIn start.
-      if (overlays[0]) fadeOut(overlays[0], "choc-=0.055", 0.02);
+      // fadeOut at label-0.04 (dur 0.02) ends at label-0.02 = fadeIn start.
+      if (overlays[0]) fadeOut(overlays[0], "choc-=0.04", 0.02);
       if (overlays[1]) {
-        fadeIn(overlays[1], "choc-=0.035", 0.035);
-        fadeOut(overlays[1], "mallow-=0.055", 0.02);
+        fadeIn(overlays[1], "choc-=0.02", 0.02);
+        fadeOut(overlays[1], "mallow-=0.04", 0.02);
       }
       if (overlays[2]) {
-        fadeIn(overlays[2], "mallow-=0.035", 0.035);
-        fadeOut(overlays[2], "cap-=0.055", 0.02);
+        fadeIn(overlays[2], "mallow-=0.02", 0.02);
+        fadeOut(overlays[2], "cap-=0.04", 0.02);
       }
       if (overlays[3]) {
-        fadeIn(overlays[3], "cap-=0.035", 0.035);
-        fadeOut(overlays[3], "melt-=0.055", 0.02);
+        fadeIn(overlays[3], "cap-=0.02", 0.02);
+        fadeOut(overlays[3], "melt-=0.04", 0.02);
       }
       if (overlays[4]) {
-        fadeIn(overlays[4], "melt-=0.035", 0.035);
+        fadeIn(overlays[4], "melt-=0.02", 0.02);
         fadeOut(overlays[4], "reveal-=0.04", 0.02);
       }
       if (overlays[5]) fadeIn(overlays[5], "reveal-=0.02", 0.02);
