@@ -25,22 +25,19 @@ export default function Home() {
       <ScrollSequence frameCount={90} framePath={framePath}>
         {/* 1 — Hero */}
         <div className="seq-overlay seq-overlay--hero" aria-label="Made to melt">
-          <span className="seq-step">
-            <b>01</b> / 06 — Graham
-          </span>
           <div className="seq-head">
             <span className="kicker">Warm small-batch cookies</span>
             <h1>
               Made to <em>melt,</em>
             </h1>
+          </div>
+          <div className="seq-copy">
             <p>
               One chocolate chip cookie, rebuilt as the ultimate s&rsquo;mores.
               It starts as a single cookie — keep scrolling and watch
               chocolate, marshmallow and a second cookie turn it into the
               stack.
             </p>
-          </div>
-          <div className="seq-copy">
             <div className="cta-row">
               <button
                 type="button"
@@ -63,9 +60,6 @@ export default function Home() {
 
         {/* 2 — Layer 01 */}
         <div className="seq-overlay" aria-label="Dark at heart">
-          <span className="seq-step">
-            <b>02</b> / 06 — Chocolate
-          </span>
           <div className="seq-head">
             <span className="kicker">Layer 01 · The Base &amp; The Dark</span>
             <h2>
@@ -90,9 +84,6 @@ export default function Home() {
 
         {/* 3 — Layer 02 */}
         <div className="seq-overlay" aria-label="Toasted to perfection">
-          <span className="seq-step">
-            <b>03</b> / 06 — Marshmallow
-          </span>
           <div className="seq-head">
             <span className="kicker">Layer 02 · The Torch</span>
             <h2>
@@ -101,7 +92,7 @@ export default function Home() {
           </div>
           <div className="seq-copy">
             <p>
-              A thick slab of marshmallow lands on the chocolate, torched to
+              A thick cube of marshmallow lands on the chocolate, torched to
               order until the top blisters gold and the centre turns to
               pull-apart goo.
             </p>
@@ -109,7 +100,7 @@ export default function Home() {
               items={[
                 ["Torch", "caramelised top"],
                 ["Centre", "molten, pull-apart"],
-                ["Cut", "full-width slab"],
+                ["Cut", "single toasted cube"],
               ]}
             />
           </div>
@@ -117,9 +108,6 @@ export default function Home() {
 
         {/* 4 — Layer 03 */}
         <div className="seq-overlay" aria-label="The perfect stack">
-          <span className="seq-step">
-            <b>04</b> / 06 — Cap
-          </span>
           <div className="seq-head">
             <span className="kicker">Layer 03 · The Cap</span>
             <h2>
@@ -144,9 +132,6 @@ export default function Home() {
 
         {/* 5 — Texture */}
         <div className="seq-overlay" aria-label="Feel the melt">
-          <span className="seq-step">
-            <b>05</b> / 06 — Melt
-          </span>
           <div className="seq-head">
             <span className="kicker">The Texture</span>
             <h2>
@@ -171,9 +156,6 @@ export default function Home() {
 
         {/* 6 — Reveal */}
         <div className="seq-overlay" aria-label="Impossible to resist">
-          <span className="seq-step">
-            <b>06</b> / 06 — Reveal
-          </span>
           <div className="seq-head">
             <span className="kicker">The Reveal</span>
             <h2>
@@ -257,7 +239,7 @@ export default function Home() {
                 <span className="num">04</span>
                 <div>
                   <b>Marshmallow</b>
-                  <span>Full-width slab, torched to order</span>
+                  <span>Single toasted cube, torched to order</span>
                 </div>
               </li>
               <li>

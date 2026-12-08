@@ -267,6 +267,28 @@ section {
   opacity: 1;
 }
 
+/* Hero load-in: the headline and copy rise/fade in on first paint, so
+   scroll 0 is never a dead static frame. CSS animation on the children
+   (GSAP drives the overlay itself), so it cannot fight the timeline. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.seq-overlay--hero .seq-head {
+  animation: hero-in 0.8s ease-out both;
+}
+
+.seq-overlay--hero .seq-copy {
+  animation: hero-in 0.8s ease-out 0.15s both;
+}
+
 .seq-overlay button,
 .seq-overlay a {
   pointer-events: auto;

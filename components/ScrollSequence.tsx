@@ -18,6 +18,10 @@ export default function ScrollSequence({
 }: ScrollSequenceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Single step indicator (one element, not one per overlay — its text is
+  // driven by the frame playhead, so it can never show two labels at once).
+  const stepNumRef = useRef<HTMLElement>(null);
+  const stepNameRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -31,6 +35,33 @@ export default function ScrollSequence({
     const loaded: boolean[] = new Array(frameCount).fill(false);
     const playhead = { frame: 0 };
     let lastDrawn = -1;
+    let isDesktop = window.innerWidth > 900;
+
+    // Step indicator text, driven by the frame playhead: the step changes
+    // exactly when its headline reaches full opacity (the label frames),
+    // so it always matches the visible headline, in either scroll direction.
+    const STEP_LABELS: [number, string, string][] = [
+      [0, "01", "THE BASE"],
+      [9, "02", "CHOCOLATE"],
+      [35, "03", "MARSHMALLOW"],
+      [79, "04", "CAP"],
+      [85, "05", "MELT"],
+      [89, "06", "REVEAL"],
+    ];
+    let currentStep = 0;
+    const updateStep = (frame: number) => {
+      let s = 0;
+      for (let i = 0; i < STEP_LABELS.length; i++) {
+        if (frame >= STEP_LABELS[i][0]) s = i;
+      }
+      if (s !== currentStep) {
+        currentStep = s;
+        if (stepNumRef.current)
+          stepNumRef.current.textContent = STEP_LABELS[s][1];
+        if (stepNameRef.current)
+          stepNameRef.current.textContent = STEP_LABELS[s][2];
+      }
+    };
 
     // Draw the nearest LOADED frame to the requested index, so scrubbing
     // never blanks the canvas while frames are still arriving.
@@ -64,7 +95,14 @@ export default function ScrollSequence({
       const drawW = img.naturalWidth * scale;
       const drawH = img.naturalHeight * scale;
       const offsetX = (cw - drawW) / 2;
-      const offsetY = (ch - drawH) / 2;
+      // Product-centring bias (desktop only): the product sits in the LOWER
+      // part of the 1080x608 frame (base centre ~0.744 of frame height,
+      // finished stack ~0.568), so centring the FRAME puts the product low.
+      // Shift the draw up so the sequence midpoint (frac 0.656) sits at the
+      // stage centre. Measured from frame bboxes; mobile keeps the centred
+      // draw (its 44svh canvas already puts the product at the top).
+      const offsetY =
+        (ch - drawH) / 2 + (isDesktop ? (0.5 - 0.656) * drawH : 0);
 
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
     };
@@ -72,6 +110,7 @@ export default function ScrollSequence({
     const sizeCanvas = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
+      isDesktop = window.innerWidth > 900;
       canvas.width = Math.max(1, Math.round(rect.width * dpr));
       canvas.height = Math.max(1, Math.round(rect.height * dpr));
       render(Math.round(playhead.frame), true);
@@ -106,6 +145,11 @@ export default function ScrollSequence({
 
     const first = new Image();
     images[0] = first;
+    // Highest fetch priority: frame 0 is the first paint, and the layout
+    // also preloads it — the canvas must show the product immediately,
+    // not after the batch preload.
+    (first as HTMLImageElement & { fetchPriority: string }).fetchPriority =
+      "high";
     first.onload = () => {
       loaded[0] = true;
       sizeCanvas();
@@ -132,11 +176,14 @@ export default function ScrollSequence({
 
       // ONE timeline, ONE playhead: the frame tween and every headline
       // tween live here, so a headline lands exactly when its layer lands.
-      // Labels sit at the landing frames (progress = frame / 89):
-      // base grounded = 0, chocolate visible = 9, marshmallow lands = 39,
-      // cap lands = 79, melt = 85, reveal = 89. The 0.2 tail after the
-      // frame tween ends is the reveal hold (frame stays 89, headline 6
-      // stays fully visible so the CTA can be read and clicked).
+      // Labels sit at the VISUAL landing frames (progress = frame / 89),
+      // measured from the frames themselves: the marshmallow's top edge
+      // stops descending at frame 35 (first contact ~34; frames 35–39 are
+      // the squish/settle, near-invisible motion), the cap's top edge stops
+      // at frame 79. Base grounded = 0, chocolate visible = 9, melt = 85,
+      // reveal = 89. The 0.2 tail after the frame tween ends is the reveal
+      // hold (frame stays 89, headline 6 stays fully visible so the CTA
+      // can be read and clicked).
       const tl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
@@ -152,7 +199,7 @@ export default function ScrollSequence({
 
       tl.addLabel("base", 0);
       tl.addLabel("choc", 9 / 89);
-      tl.addLabel("mallow", 39 / 89);
+      tl.addLabel("mallow", 35 / 89);
       tl.addLabel("cap", 79 / 89);
       tl.addLabel("melt", 85 / 89);
       tl.addLabel("reveal", 1);
@@ -164,41 +211,49 @@ export default function ScrollSequence({
           duration: 1,
           ease: "none",
           snap: { frame: 1 },
-          onUpdate: () => render(Math.round(playhead.frame)),
+          onUpdate: () => {
+            const f = Math.round(playhead.frame);
+            render(f);
+            updateStep(f);
+          },
         },
         0
       );
 
-      // Headline cross-fades: each headline fades in just before its label,
-      // is at full opacity exactly on the label, holds, then cross-fades
-      // into the next one — never a dead gap, never two at full opacity.
-      // Only transform + opacity/autoAlpha are animated, never layout.
+      // Sequential cross-fade, IN PLACE: the outgoing headline fades to 0
+      // (pure opacity, no y move) and only then does the incoming fade in
+      // (small rise, identical for every overlay, so they track the same
+      // path). The two are never legible at once, and every overlay
+      // occupies the exact same slot — no letter-on-letter collision.
+      // Each fade-in ENDS exactly on its label, so the headline is at full
+      // opacity the moment its layer lands. Only transform + opacity /
+      // autoAlpha are animated, never layout.
       const fadeIn = (el: HTMLElement, at: string, dur: number) =>
         tl.fromTo(
           el,
-          { autoAlpha: 0, y: 24 },
+          { autoAlpha: 0, y: 16 },
           { autoAlpha: 1, y: 0, duration: dur },
           at
         );
       const fadeOut = (el: HTMLElement, at: string, dur: number) =>
-        tl.to(el, { autoAlpha: 0, y: -14, duration: dur }, at);
+        tl.to(el, { autoAlpha: 0, duration: dur }, at);
 
-      if (overlays[0]) fadeOut(overlays[0], "choc-=0.03", 0.03);
+      if (overlays[0]) fadeOut(overlays[0], "choc-=0.05", 0.025);
       if (overlays[1]) {
-        fadeIn(overlays[1], "choc-=0.03", 0.03);
-        fadeOut(overlays[1], "mallow-=0.03", 0.03);
+        fadeIn(overlays[1], "choc-=0.025", 0.025);
+        fadeOut(overlays[1], "mallow-=0.05", 0.025);
       }
       if (overlays[2]) {
-        fadeIn(overlays[2], "mallow-=0.03", 0.03);
-        fadeOut(overlays[2], "cap-=0.03", 0.03);
+        fadeIn(overlays[2], "mallow-=0.025", 0.025);
+        fadeOut(overlays[2], "cap-=0.05", 0.025);
       }
       if (overlays[3]) {
-        fadeIn(overlays[3], "cap-=0.03", 0.03);
-        fadeOut(overlays[3], "melt-=0.03", 0.03);
+        fadeIn(overlays[3], "cap-=0.025", 0.025);
+        fadeOut(overlays[3], "melt-=0.05", 0.025);
       }
       if (overlays[4]) {
-        fadeIn(overlays[4], "melt-=0.03", 0.03);
-        fadeOut(overlays[4], "reveal-=0.015", 0.015);
+        fadeIn(overlays[4], "melt-=0.025", 0.025);
+        fadeOut(overlays[4], "reveal-=0.03", 0.015);
       }
       if (overlays[5]) fadeIn(overlays[5], "reveal-=0.015", 0.015);
 
@@ -207,9 +262,10 @@ export default function ScrollSequence({
 
       // Slow product scale keeps the static holds alive (the frame barely
       // changes during a hold, but the product breathes and the text moves).
+      // Origin at the stage centre, where the product now sits.
       gsap.to(canvas, {
-        scale: 1.05,
-        transformOrigin: "50% 55%",
+        scale: 1.06,
+        transformOrigin: "50% 50%",
         ease: "none",
         scrollTrigger: {
           trigger: container,
@@ -233,6 +289,12 @@ export default function ScrollSequence({
           the frame. Text never scrolls, so it can never cross the product. */}
       <div className="seq-stage">
         <canvas ref={canvasRef} className="seq-canvas scrub-canvas" />
+        {/* Single step indicator for the whole stage — its text is driven
+            by the frame playhead (see updateStep), never two labels. */}
+        <span className="seq-step" aria-hidden="true">
+          <b ref={stepNumRef}>01</b> / 06 —{" "}
+          <span ref={stepNameRef}>THE BASE</span>
+        </span>
         {children}
       </div>
     </div>

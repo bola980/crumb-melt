@@ -23,6 +23,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,800;1,6..72,500;1,6..72,700&family=Public+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
+        {/* Preload the first scrubber frames (frame 0 highest priority) so
+            the canvas shows the product on first paint, before the JS
+            batch preload even starts. */}
+        <link
+          rel="preload"
+          as="image"
+          href="/frames/frame_0001.webp"
+          fetchPriority="high"
+        />
+        <link rel="preload" as="image" href="/frames/frame_0002.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0003.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0004.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0005.webp" />
       </head>
       <body>
         <SmoothScrollProvider>
