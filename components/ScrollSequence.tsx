@@ -90,6 +90,37 @@ export default function ScrollSequence({
         },
         onUpdate: () => render(Math.round(playhead.frame)),
       });
+
+      // Fade each section's copy so it never crosses the centred product.
+      // The copy sits at the bottom of its 100svh section: it is at the
+      // viewport bottom (readable, below the product) around trigger
+      // progress 0.5-0.6 and reaches the product centre around 0.75, so it
+      // fades in over progress 0.45-0.55, holds, and is gone by 0.72.
+      // The final hold tween pins the timeline duration to 1, so the
+      // positions below equal ScrollTrigger progress.
+      gsap.utils.toArray<HTMLElement>(".story-sec").forEach((sec) => {
+        const targets = Array.from(
+          sec.querySelectorAll<HTMLElement>(".story-copy, .hero-bottom")
+        );
+        if (!targets.length) return;
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sec,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.3,
+            invalidateOnRefresh: true,
+          },
+        });
+        tl.fromTo(
+          targets,
+          { opacity: 0 },
+          { opacity: 1, duration: 0.1 },
+          0.45
+        )
+          .to(targets, { opacity: 0, duration: 0.07 }, 0.65)
+          .to(targets, { opacity: 0, duration: 0.28 }, 0.72);
+      });
     }, container);
 
     return () => {
