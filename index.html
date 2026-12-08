@@ -757,12 +757,13 @@
      The page scrolls freely through six 100svh sections. On screen, the
      moment is composed full-screen at every scroll position: the product
      floats in the stage zone, the current headline sits in the deck
-     window, and the two never share a pixel. Layer landings and the
-     headline roll share ONE window per section (panelWin below): layer
-     i starts descending at the exact scroll offset where headline i
-     starts rolling into the deck window, and seats at the exact offset
-     where headline i is fully settled — early and late are both
-     impossible by construction. The deck window is clipped, so as the
+     window, and the two never share a pixel. Headline panel i rolls in
+     across its section's window (panelWin below); layer i descends
+     across that same window shifted later by ~0.1 page of scroll
+     (~100px) — the layer's ease-out visually completes its descent
+     well before a window closes, so the shift puts the headline ahead:
+     it is already arriving as the layer seats, and the layer completes
+     exactly as the headline settles into view. The deck window is clipped, so as the
      column rolls, outgoing copy exits the window's top edge exactly as
      incoming copy rises into it: there is no frame, settled or
      mid-transition, without visible text beside the product, and no
@@ -796,7 +797,9 @@
      computeWins below): window i ends at the scroll offset where section
      i's top reaches the viewport top (its headline's settled point) and
      opens 0.7 of a section-span earlier (where that headline starts
-     entering). Layer i and headline panel i share window i exactly.
+     entering). Headline panel i rolls across window i; layer i descends
+     across window i shifted later by ~0.1 page of scroll, so the layer
+     completes exactly as its headline settles into view.
      These are only a pre-measure seed. */
   var wins = [[0,0.01],[0.06,0.20],[0.26,0.40],[0.46,0.60]];
   var panelWin = [null,[0.06,0.20],[0.26,0.40],[0.46,0.60],[0.66,0.80],[0.86,1.00]];
@@ -834,12 +837,19 @@
     }
     /* Window i opens 0.7 of a section-span before pts[i] — the moment
        headline i starts entering (its crossfade begins) — and closes
-       exactly at pts[i]. Layer i descends across this same window. */
+       exactly at pts[i]. Headline panel i rolls across this window.
+       Layer i descends across the SAME window shifted later by ~0.1
+       page of scroll (~100px): the layer's easing visually completes
+       its descent well before the window closes, so without the shift
+       each layer seats before its headline has fully rolled in. With
+       it, the headline is already arriving as the layer seats, and the
+       layer completes exactly as the headline settles into view. */
+    var layerDelay = (0.1 * vh) / total;
     for (var i=1;i<6;i++){
       var seg = Math.max(0.05, pts[i] - pts[i-1]);
       var start = Math.max(0, pts[i] - 0.7 * seg);
       panelWin[i] = [start, pts[i]];
-      if (i < 4) wins[i] = [start, pts[i]];
+      if (i < 4) wins[i] = [Math.min(1, start + layerDelay), Math.min(1, pts[i] + layerDelay)];
     }
     pressWin = panelWin[4].slice();
     revealFrom = panelWin[5][0];
