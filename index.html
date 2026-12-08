@@ -104,12 +104,12 @@
   /* ---------- floating assembly stage (fixed, scroll-synced) ---------- */
   .stage{
     position:fixed;top:0;right:0;z-index:5;pointer-events:none;
-    width:52vw;max-width:760px;height:100svh;
+    width:44vw;max-width:638px;height:100svh;
     display:flex;align-items:center;justify-content:center;
     will-change:transform,opacity;
     background:radial-gradient(ellipse 62% 46% at 50% 50%, rgba(217,154,85,.075) 0%, rgba(217,154,85,0) 70%);
   }
-  .stack{position:relative;width:min(460px,86%)}
+  .stack{position:relative;width:min(386px,86%)}
   .layer{
     position:absolute;left:50%;top:50%;width:100%;
     will-change:transform,opacity;
@@ -127,8 +127,12 @@
   .story-sec{
     position:relative;z-index:1;
     min-height:100svh;display:flex;align-items:center;
-    padding:110px 20px 70px;
+    padding:70px 20px 45px;
   }
+  /* layer moments tightened by the same proportion as the mobile fix
+     (165svh → 125svh ≈ ×0.76): the next headline enters as the previous
+     one leaves, so no viewport is ever product over empty black */
+  .layer-sec{min-height:76svh}
   .story-in{max-width:1180px;margin:0 auto;width:100%}
   .story-copy{max-width:min(520px,42vw)}
   .kicker{
@@ -303,7 +307,7 @@
   @media (max-width:820px){
     .stage{
       left:0;right:0;width:100%;max-width:none;
-      top:60px;height:50svh;align-items:center;
+      top:60px;height:42svh;align-items:center;
       /* solid band in the exact page colour: the stage blends invisibly
          into the page, but copy scrolling beneath it is masked by it —
          text and product can never share a pixel */
@@ -311,11 +315,11 @@
       box-shadow:0 20px 30px -20px rgba(0,0,0,.75);
     }
     .stack{width:min(248px,64vw)}
-    .story-sec{align-items:flex-start;padding:calc(62px + 50svh + 22px) 20px 44px;min-height:100svh}
-    .layer-sec{min-height:165svh}
+    .story-sec{align-items:flex-start;padding:calc(62px + 42svh + 14px) 20px 44px;min-height:100svh}
+    .layer-sec{min-height:125svh}
     /* copy sticks in the clear zone below the band for the whole time its
        section is on screen, then scrolls away with its section */
-    .story-in{position:sticky;top:calc(62px + 50svh + 22px)}
+    .story-in{position:sticky;top:calc(62px + 42svh + 14px)}
     .hero-sec .story-in{position:static}
     .story-copy{max-width:100%}
     .story-copy h1{font-size:clamp(2.15rem,10vw,2.9rem)}
@@ -795,20 +799,28 @@
   var target = 0, cur = 0, lastExit = -1;
 
   function computeWins(){
-    var total = story.offsetHeight - window.innerHeight;
+    var vh = window.innerHeight;
+    var total = story.offsetHeight - vh;
     if (total <= 0) return;
     var pts = [];
     for (var k=0;k<storySecs.length;k++){
       pts.push(clamp01((storySecs[k].offsetTop - story.offsetTop) / total));
     }
     pts.push(1);
+    /* A headline first enters the viewport one screen of scroll BEFORE
+       its section's top reaches the viewport top — pts[i] minus the
+       travel distance (vh of scroll, in progress units). Each layer's
+       landing window opens at that entry moment and completes just as
+       the headline settles into place, so heading and layer arrive
+       together instead of the layer trailing its heading.            */
+    var travel = vh / total;
     for (var i=1;i<4;i++){
       var span = pts[i+1] - pts[i];
-      wins[i] = [pts[i] + span*0.05, pts[i] + span*0.95];
+      wins[i] = [Math.max(0, pts[i] - travel), pts[i] + span*0.08];
     }
     var pSpan = pts[5] - pts[4];
-    pressWin = [pts[4] + pSpan*0.05, pts[4] + pSpan*0.95];
-    revealFrom = pts[4] + pSpan*0.55;
+    pressWin = [Math.max(0, pts[4] - travel), pts[4] + pSpan*0.35];
+    revealFrom = Math.max(0, pts[5] - travel*0.5);
   }
   computeWins();
   window.addEventListener("resize", computeWins);
