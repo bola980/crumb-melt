@@ -49,16 +49,16 @@ export default function ScrollSequence({
     let isDesktop = window.innerWidth > 900;
 
     // Step indicator text, driven by the frame playhead. The step flips at
-    // the window boundary (frame 25 / 50 / 75) — the moment the incoming
-    // beat starts fading in — so the step always matches the headline you
-    // are reading, in either scroll direction. Driven from the SAME
-    // playhead frame as the headline thresholds (never a separate
-    // progress measure), so it can never lag one beat behind.
+    // the cross-fade crossover (frame 24 / 48 / 81) — the moment the
+    // incoming beat becomes the dominant one — so the step always matches
+    // the headline you are reading, in either scroll direction. Driven
+    // from the SAME playhead frame as the headline thresholds (never a
+    // separate progress measure), so it can never lag one beat behind.
     const STEP_LABELS: [number, string, string][] = [
       [0, "01", "HONEY GRAHAM"],
-      [25, "02", "BELGIAN DARK"],
-      [50, "03", "MARSHMALLOW"],
-      [75, "04", "THE STACK"],
+      [24, "02", "BELGIAN DARK"],
+      [48, "03", "MARSHMALLOW"],
+      [81, "04", "THE STACK"],
     ];
     let currentStep = 0;
     const updateStep = (frame: number) => {
@@ -217,15 +217,16 @@ export default function ScrollSequence({
       // 0 -> 1.
       //
       // Beat windows (measured against the video's own pacing — fps=10,
-      // frame N ≈ (N-1)/10 s):
+      // frame N ≈ (N-1)/10 s; pixel-measured from the extracted frames):
       //   Beat 1 graham base:      frames 1–10 alone, chocolate starts ~11
       //   Beat 2 chocolate pour:   frames ~11–40 pouring/spreading
-      //   Beat 3 marshmallow:      lands frames 44–47, toasts frames 48–72
-      //   Beat 4 cap + finished:   descends frames 73–77, lands 78–84,
-      //                            finished stack holds frames 85–100
+      //   Beat 3 marshmallow:      enters ~43, lands ~47, toasts to ~76
+      //   Beat 4 cap + finished:   cap enters ~77, descends 78–82,
+      //                            CONTACTS frame 83 (progress 0.828),
+      //                            settles 84–92, finished holds 93–100
       // The windows below put each headline on screen while its layer is
       // the active one: beat 2 covers the pour, beat 3 covers the toast,
-      // beat 4 arrives as the cap descends and locks as it lands.
+      // beat 4 lands exactly at cap contact and locks as it settles.
       const tl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
@@ -248,26 +249,28 @@ export default function ScrollSequence({
             const f = Math.round(playhead.frame);
             render(f);
             updateStep(f);
+            // Progress bar: driven DIRECTLY by the master timeline
+            // playhead (0 -> 1 across the track) — never by page scroll.
+            // tl.progress() is the same playhead the frames and beats
+            // use, so the bar, the step counter and the cookie can never
+            // disagree about where you are in the track.
+            if (progressRef.current) {
+              progressRef.current.style.transform = `scaleX(${tl.progress()})`;
+            }
           },
         },
         0
       );
 
-      // Thin live progress bar: scaleX 0 -> 1 across the same timeline.
-      if (progressRef.current) {
-        tl.fromTo(
-          progressRef.current,
-          { scaleX: 0 },
-          { scaleX: 1, duration: 1, ease: "none" },
-          0
-        );
-      }
-
-      // SEQUENTIAL beat swaps, zero overlap, in the exact same slot: the
-      // outgoing beat fades to 0 (0.02) and the incoming starts fading in
-      // the instant the fade-out ends — never two legible headlines at
-      // once. Each fade-in is SHORT (0.02 = ~60px of scroll) so the
-      // incoming reaches full opacity right at its window start. Only
+      // TRUE CROSS-FADE at every handover: the outgoing fade-out and the
+      // incoming fade-in run on the SAME 0.03 window (both start at
+      // B-0.03, both end at B), so at every instant at least one beat
+      // has meaningful opacity — there is NO progress value where all
+      // four beats are below ~0.3. The ramps cross at 0.5 midway, so the
+      // floor of max-opacity is 0.5, never a blank beat. Abutting the
+      // timings is NOT enough (the incoming ramp still starts at ~0).
+      // At settled stops exactly one beat is dominant — the overlap is
+      // only 0.03 of progress, never two full-opacity headlines. Only
       // transform + opacity / autoAlpha are animated, never layout.
       // MOTION: the beats MOVE, not just fade — each entrance slides up
       // ~36px on mobile (~16px desktop) and scales 0.95→1, each exit
@@ -294,32 +297,40 @@ export default function ScrollSequence({
           at
         );
 
-      // Beat 1 (0.00–0.22): visible on load, fades up and out before 0.25.
-      // The fade-out ENDS exactly where the next fade-in STARTS (0.25),
-      // so the handover is back-to-back with no dead gap — a gap leaves
-      // a blank beat with no text at all (verified regression).
-      if (overlays[0]) fadeOut(overlays[0], 0.23, 0.02);
-      // Beat 2 (0.25–0.48): in as the chocolate pours, out before 0.50.
+      // Handover boundaries: 1→2 at 0.25, 2→3 at 0.50, 3→4 at 0.828
+      // (cap contact, frame 83). At each boundary the outgoing fades out
+      // and the incoming fades in on the SAME [B-0.03, B] window — a true
+      // cross-fade, never an abutting swap.
+      // Beat 1 (0.00–0.25): visible on load, cross-fades out [0.22, 0.25].
+      if (overlays[0]) fadeOut(overlays[0], 0.22, 0.03);
+      // Beat 2 (0.25–0.50): cross-fades in [0.22, 0.25] as the chocolate
+      // pours, cross-fades out [0.47, 0.50].
       if (overlays[1]) {
-        fadeIn(overlays[1], 0.25, 0.02);
-        fadeOut(overlays[1], 0.48, 0.02);
+        fadeIn(overlays[1], 0.22, 0.03);
+        fadeOut(overlays[1], 0.47, 0.03);
       }
-      // Beat 3 (0.50–0.72): in as the marshmallow toasts, out before 0.75.
+      // Beat 3 (0.50–0.828): cross-fades in [0.47, 0.50] as the
+      // marshmallow toasts, cross-fades out [0.798, 0.828] as the cap
+      // makes its final approach.
       if (overlays[2]) {
-        fadeIn(overlays[2], 0.5, 0.02);
-        fadeOut(overlays[2], 0.73, 0.02);
+        fadeIn(overlays[2], 0.47, 0.03);
+        fadeOut(overlays[2], 0.798, 0.03);
       }
-      // Beat 4 (0.75–1.00): in as the cap descends, locks as it lands.
-      if (overlays[3]) fadeIn(overlays[3], 0.75, 0.02);
+      // Beat 4 (0.828–1.00): cross-fades in [0.798, 0.828] and reaches
+      // full opacity exactly at cap contact (frame 83, progress 0.828),
+      // then locks as the stack settles. The CTA lives inside this beat
+      // and stays locked at the end of the track.
+      if (overlays[3]) fadeIn(overlays[3], 0.798, 0.03);
 
       // Beat 2's accent pill fills with the scroll across its window
-      // (0.25–0.48), so the pill visibly reacts to the thumb too.
+      // (0.25–0.47, while beat 2 is fully visible), so the pill visibly
+      // reacts to the thumb too.
       const pillFill = container.querySelector<HTMLElement>(".beat-pill-fill");
       if (pillFill) {
         tl.fromTo(
           pillFill,
           { scaleX: 0 },
-          { scaleX: 1, duration: 0.23, ease: "none" },
+          { scaleX: 1, duration: 0.22, ease: "none" },
           0.25
         );
       }
