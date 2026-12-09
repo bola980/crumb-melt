@@ -965,18 +965,23 @@ section {
     display: none;
   }
 
-  /* Pinned stage stacks on mobile: product top, headline below it,
-     copy under that — all inside the same 100svh stage. */
+  /* Mobile: ONE frame — the canvas spans the stage (product smaller,
+     upper part) and the headline is an overlay ON its lower area, in
+     front of it, so product and text share the same frame and read as
+     one composition. The frames have a white background, so the text
+     sits in the canvas's empty lower area, above the canvas. */
   .seq-canvas {
     top: 64px;
-    height: 44svh;
+    width: 75%;
+    height: calc(100svh - 64px);
   }
 
   .seq-overlay {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 0 20px 20px;
+    padding: 0 20px 28px;
+    z-index: 2;
   }
 
   .seq-step {
@@ -996,7 +1001,7 @@ section {
 
   .seq-head h1,
   .seq-head h2 {
-    font-size: clamp(1.75rem, 8vw, 2.5rem);
+    font-size: clamp(2rem, 9vw, 2.75rem);
   }
 
   .seq-head p {

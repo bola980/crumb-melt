@@ -99,14 +99,20 @@ export default function ScrollSequence({
       const drawW = img.naturalWidth * scale;
       const drawH = img.naturalHeight * scale;
       const offsetX = (cw - drawW) / 2;
-      // Product-centring bias (desktop only): the product sits in the LOWER
-      // part of the 1080x608 frame (base centre ~0.744 of frame height,
-      // finished stack ~0.568), so centring the FRAME puts the product low.
-      // Shift the draw up so the sequence midpoint (frac 0.656) sits at the
-      // stage centre. Measured from frame bboxes; mobile keeps the centred
-      // draw (its 44svh canvas already puts the product at the top).
+      // Product-centring bias: the product sits in the LOWER part of the
+      // 1080x608 frame (base centre ~0.744 of frame height, finished stack
+      // ~0.568), so centring the FRAME puts the product low. Desktop shifts
+      // the draw up so the sequence midpoint (frac 0.656) sits at the stage
+      // centre (unchanged). Mobile shifts it up further so the product sits
+      // in the UPPER part of the stage — the canvas now spans the stage and
+      // the headline overlays its lower area, so the product must not sit
+      // at the stage centre. Clamped so a short/wide canvas never crops
+      // the frame top. Measured from frame bboxes.
       const offsetY =
-        (ch - drawH) / 2 + (isDesktop ? (0.5 - 0.656) * drawH : 0);
+        (ch - drawH) / 2 +
+        (isDesktop
+          ? (0.5 - 0.656) * drawH
+          : -Math.min(0.18 * ch, (ch - drawH) / 2));
 
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
     };
@@ -230,12 +236,11 @@ export default function ScrollSequence({
       );
 
       // SEQUENTIAL swap, zero overlap, in the exact same slot: the
-      // outgoing headline fades to 0 (pure opacity, no y move, 0.02) and
-      // the incoming starts fading in (small rise, identical for every
-      // overlay) the instant the fade-out ends — never two legible
-      // headlines at once. The fade-in is deliberately SHORT (0.02 = 100px
-      // of scroll) so the incoming reaches visible opacity within ~50px of
-      // the handover: the previous 0.035 fade-in left a blank beat at the
+      // outgoing headline fades to 0 (0.02) and the incoming starts fading
+      // in the instant the fade-out ends — never two legible headlines at
+      // once. The fade-in is deliberately SHORT (0.02 = 100px of scroll)
+      // so the incoming reaches visible opacity within ~50px of the
+      // handover: the previous 0.035 fade-in left a blank beat at the
       // first and last swaps (hero fully out, next still near 0 opacity).
       // Each fade-in ENDS exactly on its label, so the headline is at full
       // opacity the moment its layer lands. The previous round's soft
@@ -243,15 +248,32 @@ export default function ScrollSequence({
       // two headlines on screen at once on 3 of 5 swaps — live-verified
       // regression — so there is no overlap here, by design. Only transform
       // + opacity / autoAlpha are animated, never layout.
+      // MOTION: on mobile the headlines MOVE, not just fade — each entrance
+      // slides up ~36px and scales 0.95→1, each exit slides up slightly
+      // and shrinks, so the text moves with the scroll as its layer lands.
+      // Desktop keeps its existing motion (small 16px rise on entrance,
+      // pure opacity on exit) — verified clean, untouched. The motion is
+      // picked once at timeline build from the viewport width.
+      const isMobile = !isDesktop;
       const fadeIn = (el: HTMLElement, at: string, dur: number) =>
         tl.fromTo(
           el,
-          { autoAlpha: 0, y: 16 },
-          { autoAlpha: 1, y: 0, duration: dur },
+          isMobile
+            ? { autoAlpha: 0, y: 36, scale: 0.95 }
+            : { autoAlpha: 0, y: 16 },
+          isMobile
+            ? { autoAlpha: 1, y: 0, scale: 1, duration: dur }
+            : { autoAlpha: 1, y: 0, duration: dur },
           at
         );
       const fadeOut = (el: HTMLElement, at: string, dur: number) =>
-        tl.to(el, { autoAlpha: 0, duration: dur }, at);
+        tl.to(
+          el,
+          isMobile
+            ? { autoAlpha: 0, y: -16, scale: 0.98, duration: dur }
+            : { autoAlpha: 0, duration: dur },
+          at
+        );
 
       // Fade-out ends exactly where the next fade-in starts:
       // fadeOut at label-0.04 (dur 0.02) ends at label-0.02 = fadeIn start.
