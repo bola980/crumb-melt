@@ -11,16 +11,25 @@ interface ScrollSequenceProps {
   children: React.ReactNode; // Four overlay beats, absolutely positioned in the sticky stage
 }
 
-// Product bounding box inside the 1080x608 frames, measured from the
-// extracted frames (bright-pixel bbox). The finished stack spans
-// x 0.02–0.76, y 0.27–1.00; its centre sits at x ~0.46, y ~0.60
-// (sequence-average product centre). Used to centre the PRODUCT — not
-// the frame — in the stage, so the cookie never drifts off-centre.
-const PROD_X0 = 0.02;
-const PROD_X1 = 0.76;
-const PROD_XC = 0.46;
+// Product bounding box inside the 1080x608 frames, MEASURED from the
+// extracted frames (bright-pixel bbox, luminance threshold 45 — the
+// studio backdrop is dark grey RGB 22–26, so a near-zero threshold
+// picks up the backdrop and wildly overstates the product). Measured:
+//   graham alone (frames 1–10):  x 0.259–0.730, y 0.599–0.914
+//   finished stack (frame 100):  x 0.231–0.756, y 0.270–0.997
+// The product is 0.47 wide as the graham, 0.525 as the finished stack,
+// centred at x ~0.494 — NOT 0.74 wide centred at 0.46 (the old values,
+// measured with a threshold that included the backdrop, made the
+// cookie render at ~0.65x the intended size on mobile). The scale is
+// anchored on the FINISHED stack (the widest product), so the graham
+// renders at 0.47/0.525 = 0.90x the target and the stack at 1.0x.
+// PROD_X0 is the leftmost the product ever reaches (frame 100), so a
+// fade that ends at PROD_X0 can never touch the cookie in any frame.
+const PROD_X0 = 0.231;
+const PROD_X1 = 0.756;
+const PROD_XC = 0.494;
 const PROD_YC = 0.6;
-const PROD_W = PROD_X1 - PROD_X0; // 0.74 — product width as a fraction of the frame
+const PROD_W = PROD_X1 - PROD_X0; // 0.525 — product width as a fraction of the frame
 
 export default function ScrollSequence({
   frameCount,
@@ -49,17 +58,18 @@ export default function ScrollSequence({
     let lastDrawn = -1;
     let isDesktop = window.innerWidth > 900;
 
-    // Step indicator text, driven by the frame playhead. The step flips at
-    // the cross-fade crossover (frame 24 / 48 / 81) — the moment the
-    // incoming beat becomes the dominant one — so the step always matches
-    // the headline you are reading, in either scroll direction. Driven
-    // from the SAME playhead frame as the headline thresholds (never a
-    // separate progress measure), so it can never lag one beat behind.
+    // Step indicator text, driven by the frame playhead. The step flips
+    // at the handover BOUNDARY (frame 10 / 42 / 76 — the frame index
+    // where the incoming beat reaches full opacity), so the step always
+    // matches the headline you are reading, in either scroll direction.
+    // Driven from the SAME playhead frame as the headline thresholds
+    // (never a separate progress measure), so it can never lag one beat
+    // behind.
     const STEP_LABELS: [number, string, string][] = [
       [0, "01", "HONEY GRAHAM"],
-      [24, "02", "BELGIAN DARK"],
-      [48, "03", "MARSHMALLOW"],
-      [81, "04", "THE STACK"],
+      [10, "02", "BELGIAN DARK"],
+      [42, "03", "MARSHMALLOW"],
+      [76, "04", "THE STACK"],
     ];
     let currentStep = 0;
     const updateStep = (frame: number) => {
@@ -113,7 +123,14 @@ export default function ScrollSequence({
       // bottom edge (the lit floor) clears the stage, so it can never
       // draw a hard horizontal line; mobile keeps the product centred
       // and relies on the blend below.
-      const targetProdW = isDesktop ? 0.68 : 1.02;
+      // Mobile target 1.20: the graham (0.47 of frame) renders at
+      // 0.47/0.525 * 1.20 = 1.07x stage width and the finished stack at
+      // 1.20x — the cookie bleeds off both sides in EVERY beat, as
+      // asked. (The old 1.02 with the wrong PROD_W rendered the cookie
+      // at only ~0.65x.) Desktop stays 0.68: the stack is genuinely
+      // 0.68x wide now (it was 0.48x with the wrong constants) and its
+      // left edge clears the words column by ~110px at 1440px.
+      const targetProdW = isDesktop ? 0.68 : 1.2;
       const scale = (targetProdW * cw) / (PROD_W * img.naturalWidth);
       const drawW = img.naturalWidth * scale;
       const drawH = img.naturalHeight * scale;
@@ -163,6 +180,31 @@ export default function ScrollSequence({
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, cw, ch);
       ctx.restore();
+
+      // LEFT EDGE — desktop only in practice: the image's left edge can
+      // sit on-screen (desktop, product anchored right of centre), and
+      // the radial fade above leaves it at ~0.6 alpha — a straight
+      // vertical seam, because the eye reads a hard 1px step even when
+      // the video backdrop (RGB ~26) is only 4 levels off the page
+      // (#161616). Fade the background strip between the image's left
+      // edge and the cookie's left edge to transparent, so the edge
+      // dissolves instead of stepping. The ramp ends at
+      // (PROD_X0 - 0.02) * drawW inside the image edge — safely before
+      // the cookie's leftmost pixel in EVERY frame (PROD_X0 is the
+      // minimum across frames) — so the cookie is never touched. When
+      // the image already bleeds off the left edge (mobile, offsetX
+      // <= 0) the ramp sits off-screen and this is a no-op.
+      const leftFadeW = Math.max(0, (PROD_X0 - 0.02) * drawW);
+      if (leftFadeW > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-in";
+        const lg = ctx.createLinearGradient(offsetX, 0, offsetX + leftFadeW, 0);
+        lg.addColorStop(0, "rgba(0,0,0,0)");
+        lg.addColorStop(1, "rgba(0,0,0,1)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.restore();
+      }
     };
 
     const sizeCanvas = () => {
@@ -241,17 +283,30 @@ export default function ScrollSequence({
       // top", end "bottom bottom" — 300svh of scroll drives the timeline
       // 0 -> 1.
       //
-      // Beat windows (measured against the video's own pacing — fps=10,
-      // frame N ≈ (N-1)/10 s; pixel-measured from the extracted frames):
-      //   Beat 1 graham base:      frames 1–10 alone, chocolate starts ~11
-      //   Beat 2 chocolate pour:   frames ~11–40 pouring/spreading
-      //   Beat 3 marshmallow:      enters ~43, lands ~47, toasts to ~76
-      //   Beat 4 cap + finished:   cap enters ~77, descends 78–82,
-      //                            CONTACTS frame 83 (progress 0.828),
-      //                            settles 84–92, finished holds 93–100
-      // The windows below put each headline on screen while its layer is
-      // the active one: beat 2 covers the pour, beat 3 covers the toast,
-      // beat 4 lands exactly at cap contact and locks as it settles.
+      // Beat windows, aligned to the video's own pacing — fps=10,
+      // frame index N ≈ (N)/10 s; entry frames pixel-measured from the
+      // extracted frames (frame-to-frame luminance diff + bright-pixel
+      // bbox): the chocolate stream first appears at file frame 11
+      // (index 10), the marshmallow enters at file frame 43 (index 42,
+      // lands ~46–47), the cap enters at file frame 77 (index 76,
+      // contacts frame 83). A handover BOUNDARY sits exactly on the
+      // entry frame — the incoming beat reaches full opacity the instant
+      // its layer appears — so no layer is ever visible during the
+      // previous beat's text. (The old boundaries 0.25/0.50/0.828 put
+      // the pour, the marshmallow and the cap each a full beat early.)
+      //   Beat 1 graham base:      frames 1–10 alone, chocolate starts 11
+      //   Beat 2 chocolate pour:   frames 11–42 pouring/spreading
+      //   Beat 3 marshmallow:      enters 43, lands ~47, toasts to ~76
+      //   Beat 4 cap + finished:   cap enters 77, descends 78–82,
+      //                            CONTACTS frame 83, settles 84–92,
+      //                            finished holds 93–100
+      // Handover boundaries (progress = frame index / 99):
+      //   1→2 at 10/99 = 0.101, 2→3 at 42/99 = 0.424,
+      //   3→4 at 76/99 = 0.768.
+      const B1 = 10 / 99;
+      const B2 = 42 / 99;
+      const B3 = 76 / 99;
+      const WIN = 0.03; // handover window width (progress)
       const tl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
@@ -287,76 +342,87 @@ export default function ScrollSequence({
         0
       );
 
-      // TRUE CROSS-FADE at every handover: the outgoing fade-out and the
-      // incoming fade-in run on the SAME 0.03 window (both start at
-      // B-0.03, both end at B), so at every instant at least one beat
-      // has meaningful opacity — there is NO progress value where all
-      // four beats are below ~0.3. The ramps cross at 0.5 midway, so the
-      // floor of max-opacity is 0.5, never a blank beat. Abutting the
-      // timings is NOT enough (the incoming ramp still starts at ~0).
-      // At settled stops exactly one beat is dominant — the overlap is
-      // only 0.03 of progress, never two full-opacity headlines. Only
-      // transform + opacity / autoAlpha are animated, never layout.
-      // MOTION: the beats MOVE, not just fade — each entrance slides up
-      // ~36px on mobile (~16px desktop) and scales 0.95→1, each exit
-      // slides up slightly and shrinks, so the text moves with the
-      // scroll as its layer lands.
-      const isMobile = !isDesktop;
-      const fadeIn = (el: HTMLElement, at: number, dur: number) =>
-        tl.fromTo(
-          el,
-          isMobile
-            ? { autoAlpha: 0, y: 36, scale: 0.95 }
-            : { autoAlpha: 0, y: 16 },
-          isMobile
-            ? { autoAlpha: 1, y: 0, scale: 1, duration: dur }
-            : { autoAlpha: 1, y: 0, duration: dur },
-          at
-        );
-      const fadeOut = (el: HTMLElement, at: number, dur: number) =>
+      // HANDOVER — a vertical WIPE, not an opacity cross-fade. Why: a
+      // pure opacity cross-fade at the same position puts two full beat
+      // columns on the exact same pixels (unreadable jumble), and a
+      // slide alone cannot fix it for multi-line headlines — the lines
+      // interleave and the glyphs still collide unless the slide is
+      // ~2x the line-height (74px mobile, ~154px desktop), which is
+      // frantic. The wipe guarantees the two beats NEVER share a pixel:
+      // the outgoing is clipped away from the bottom (its visible
+      // region shrinks upward) while the incoming is revealed from the
+      // bottom (its visible region grows upward), so at every instant
+      // the outgoing occupies [0, y_b] and the incoming [y_b, H] —
+      // disjoint regions whose union is the whole overlay, so there is
+      // NO blank beat either. A small y-slide (±12px) and an opacity
+      // fade ride on top for motion and softness; the clip does the
+      // separating, so the fade can never ghost two texts together.
+      // The boundary sweeps upward, matching the scroll direction.
+      // Only transform + opacity + clip-path are animated, never layout.
+      // Reverses cleanly: scrubbing back runs the wipe in reverse.
+      gsap.set(overlays, { clipPath: "inset(0% 0% 0% 0%)", y: 0 });
+      const wipeOut = (el: HTMLElement, at: number) =>
         tl.to(
           el,
-          isMobile
-            ? { autoAlpha: 0, y: -16, scale: 0.98, duration: dur }
-            : { autoAlpha: 0, duration: dur },
+          {
+            autoAlpha: 0,
+            y: -12,
+            clipPath: "inset(0% 0% 100% 0%)",
+            duration: WIN,
+          },
+          at
+        );
+      const wipeIn = (el: HTMLElement, at: number) =>
+        tl.fromTo(
+          el,
+          {
+            autoAlpha: 0,
+            y: 12,
+            clipPath: "inset(100% 0% 0% 0%)",
+          },
+          {
+            autoAlpha: 1,
+            y: 0,
+            clipPath: "inset(0% 0% 0% 0%)",
+            duration: WIN,
+          },
           at
         );
 
-      // Handover boundaries: 1→2 at 0.25, 2→3 at 0.50, 3→4 at 0.828
-      // (cap contact, frame 83). At each boundary the outgoing fades out
-      // and the incoming fades in on the SAME [B-0.03, B] window — a true
-      // cross-fade, never an abutting swap.
-      // Beat 1 (0.00–0.25): visible on load, cross-fades out [0.22, 0.25].
-      if (overlays[0]) fadeOut(overlays[0], 0.22, 0.03);
-      // Beat 2 (0.25–0.50): cross-fades in [0.22, 0.25] as the chocolate
-      // pours, cross-fades out [0.47, 0.50].
+      // At each boundary the outgoing wipes out and the incoming wipes
+      // in on the SAME [B-WIN, B] window — the swap completes exactly
+      // when the new layer appears.
+      // Beat 1 (0.00–0.101): visible on load, wipes out [0.071, 0.101].
+      if (overlays[0]) wipeOut(overlays[0], B1 - WIN);
+      // Beat 2 (0.101–0.424): wipes in as the chocolate starts pouring,
+      // wipes out [0.394, 0.424] as the marshmallow enters.
       if (overlays[1]) {
-        fadeIn(overlays[1], 0.22, 0.03);
-        fadeOut(overlays[1], 0.47, 0.03);
+        wipeIn(overlays[1], B1 - WIN);
+        wipeOut(overlays[1], B2 - WIN);
       }
-      // Beat 3 (0.50–0.828): cross-fades in [0.47, 0.50] as the
-      // marshmallow toasts, cross-fades out [0.798, 0.828] as the cap
-      // makes its final approach.
+      // Beat 3 (0.424–0.768): wipes in as the marshmallow enters,
+      // wipes out [0.738, 0.768] as the cap enters.
       if (overlays[2]) {
-        fadeIn(overlays[2], 0.47, 0.03);
-        fadeOut(overlays[2], 0.798, 0.03);
+        wipeIn(overlays[2], B2 - WIN);
+        wipeOut(overlays[2], B3 - WIN);
       }
-      // Beat 4 (0.828–1.00): cross-fades in [0.798, 0.828] and reaches
-      // full opacity exactly at cap contact (frame 83, progress 0.828),
-      // then locks as the stack settles. The CTA lives inside this beat
-      // and stays locked at the end of the track.
-      if (overlays[3]) fadeIn(overlays[3], 0.798, 0.03);
+      // Beat 4 (0.768–1.00): wipes in as the cap enters and reaches
+      // full opacity exactly when the cap is descending; it is fully
+      // present when the cap contacts (frame 83) and locks as the stack
+      // settles. The CTA lives inside this beat and stays locked at the
+      // end of the track.
+      if (overlays[3]) wipeIn(overlays[3], B3 - WIN);
 
       // Beat 2's accent pill fills with the scroll across its window
-      // (0.25–0.47, while beat 2 is fully visible), so the pill visibly
-      // reacts to the thumb too.
+      // (0.101–0.394, while beat 2 is fully visible), so the pill
+      // visibly reacts to the thumb too.
       const pillFill = container.querySelector<HTMLElement>(".beat-pill-fill");
       if (pillFill) {
         tl.fromTo(
           pillFill,
           { scaleX: 0 },
-          { scaleX: 1, duration: 0.22, ease: "none" },
-          0.25
+          { scaleX: 1, duration: B2 - WIN - B1, ease: "none" },
+          B1
         );
       }
     }, container);
