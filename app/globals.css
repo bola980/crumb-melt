@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-/* CRUMB & MELT — white seamless theme.
-   Page background #FFFFFF matches the studio video frames 100%,
-   so the canvas scrubber has no visible frame edge anywhere. */
+/* CRUMB & MELT — dark studio theme.
+   Page background #161616 is the exact top-left corner colour of the new
+   dark studio video (frame_0001.webp TL 40x40 median; TL pixel #161714),
+   so the canvas scrubber has no visible frame edge anywhere — the cookie
+   reads as a real 3D object floating directly on the page. Cream text,
+   caramel/gold accent. */
 
 *,
 *::before,
@@ -11,14 +14,14 @@
 }
 
 html {
-  background: #ffffff;
+  background: #161616;
   scroll-behavior: auto;
 }
 
 body {
   margin: 0;
-  background: #ffffff;
-  color: #1a1512;
+  background: #161616;
+  color: #f3ede0;
   font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.55;
@@ -40,7 +43,7 @@ h2 em,
 h3 em {
   font-style: italic;
   font-weight: 600;
-  color: #b4712a;
+  color: #d29a4b;
 }
 
 p {
@@ -84,8 +87,8 @@ section {
   left: 0;
   right: 0;
   z-index: 50;
-  background: #ffffff;
-  border-bottom: 1px solid #ece5d9;
+  background: #161616;
+  border-bottom: 1px solid #2e2a26;
 }
 
 .header-inner {
@@ -101,12 +104,12 @@ section {
   font-weight: 800;
   font-size: 20px;
   letter-spacing: 0.04em;
-  color: #1a1512;
+  color: #f3ede0;
   white-space: nowrap;
 }
 
 .brand-amp {
-  color: #b4712a;
+  color: #d29a4b;
   font-style: italic;
   font-weight: 600;
 }
@@ -119,11 +122,11 @@ section {
 .desktop-nav a {
   font-size: 15px;
   font-weight: 600;
-  color: #3d362e;
+  color: #cfc6b4;
 }
 
 .desktop-nav a:hover {
-  color: #b4712a;
+  color: #d29a4b;
 }
 
 .header-actions {
@@ -141,14 +144,14 @@ section {
   height: 40px;
   padding: 10px;
   background: transparent;
-  border: 1px solid #ddd2c0;
+  border: 1px solid #3a352e;
   border-radius: 10px;
 }
 
 .nav-toggle span {
   display: block;
   height: 2px;
-  background: #1a1512;
+  background: #f3ede0;
   border-radius: 2px;
 }
 
@@ -156,7 +159,7 @@ section {
   position: fixed;
   inset: 64px 0 0 0;
   z-index: 49;
-  background: #ffffff;
+  background: #161616;
   display: none;
   flex-direction: column;
   align-items: center;
@@ -174,7 +177,7 @@ section {
   font-size: 34px;
   font-weight: 800;
   padding: 10px 16px;
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .mobile-menu .btn {
@@ -200,22 +203,22 @@ section {
 }
 
 .btn-dark {
-  background: #1a1512;
-  color: #ffffff;
+  background: #d29a4b;
+  color: #161616;
 }
 
 .btn-dark:hover {
-  background: #3a2c1c;
+  background: #e0aa5e;
 }
 
 .btn-ghost {
   background: transparent;
-  color: #1a1512;
-  border: 1.5px solid #d8cdb8;
+  color: #f3ede0;
+  border: 1.5px solid #4a443c;
 }
 
 .btn-ghost:hover {
-  border-color: #1a1512;
+  border-color: #f3ede0;
 }
 
 .btn-sm {
@@ -227,15 +230,18 @@ section {
   width: 100%;
 }
 
-/* ---------- pinned scroll sequence: one 100svh stage, canvas + overlays
-   share the frame. Text never scrolls, so it can never cross the product.
-   Headline bottom-left, supporting copy bottom-right, step top-left. */
+/* ---------- scroll sequence: one 400svh track, one sticky 100svh stage.
+   Canvas + all four text beats share the frame. Text never scrolls on
+   its own, so it can never cross the product. The stage is CSS-sticky
+   (not GSAP-pinned); the master timeline scrubs across the track. */
 .seq-runway {
   position: relative;
+  height: 400svh;
 }
 
 .seq-stage {
-  position: relative;
+  position: sticky;
+  top: 0;
   height: 100svh;
   width: 100%;
   pointer-events: none;
@@ -245,12 +251,8 @@ section {
 
 .seq-canvas {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
+  inset: 0;
   width: 100%;
-  max-width: 900px;
   height: 100%;
   display: block;
 }
@@ -262,7 +264,7 @@ section {
   opacity: 0;
 }
 
-/* First paint (before GSAP takes over): only the hero overlay shows. */
+/* First paint (before GSAP takes over): only the first beat shows. */
 .seq-overlay--hero {
   opacity: 1;
 }
@@ -294,21 +296,45 @@ section {
   pointer-events: auto;
 }
 
+/* Thin live progress bar, driven by the master timeline (scaleX 0 -> 1).
+   Sits just below the fixed header so it is always visible. */
+.seq-progress {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(243, 237, 224, 0.14);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.seq-progress-fill {
+  height: 100%;
+  width: 100%;
+  background: #d29a4b;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
 .seq-step {
   position: absolute;
-  top: 96px;
+  top: 80px;
   left: 40px;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #6b6259;
+  color: #8a7f6d;
+  z-index: 3;
 }
 
 .seq-step b {
-  color: #b4712a;
+  color: #d29a4b;
 }
 
+/* Desktop: headline bottom-left, supporting copy bottom-right — both
+   below the cookie, which sits upper-middle. */
 .seq-head {
   position: absolute;
   left: 40px;
@@ -319,7 +345,7 @@ section {
 .seq-head h1,
 .seq-head h2 {
   font-size: clamp(2.25rem, 5vw, 4rem);
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .seq-head p {
@@ -327,7 +353,7 @@ section {
   margin-top: 14px;
   font-size: 16px;
   line-height: 1.6;
-  color: #4d463d;
+  color: #cfc6b4;
 }
 
 .seq-copy {
@@ -340,7 +366,7 @@ section {
 .seq-copy p {
   font-size: 15px;
   line-height: 1.6;
-  color: #4d463d;
+  color: #cfc6b4;
 }
 
 .seq-copy .specs {
@@ -355,30 +381,22 @@ section {
   margin-top: 18px;
 }
 
-/* Feather mask for the scrubber canvas: fades the outer edges to
-   transparent so no hard frame edge can survive at the canvas boundary
-   (and softens the descending layers' top cut). The product is centred
-   with wide white margins, so the feather never touches it. */
+/* Soft radial fade mask for the scrubber canvas: fades the outer edges
+   to transparent so no hard frame edge can survive at the canvas
+   boundary. The frame background already matches the page (#161616),
+   so the mask is a second layer of insurance — the cookie reads as a
+   real 3D object floating directly on the page. */
 .scrub-canvas {
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%),
-    linear-gradient(to right, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%),
-    linear-gradient(to right, transparent 0, #000 48px, #000 calc(100% - 48px), transparent 100%);
-  mask-composite: intersect;
-}
-
-@media (max-width: 767px) {
-  .scrub-canvas {
-    -webkit-mask-image:
-      linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
-      linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-    mask-image:
-      linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
-      linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-  }
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 78% at 50% 50%,
+    black 65%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 78% 78% at 50% 50%,
+    black 65%,
+    transparent 100%
+  );
 }
 
 .kicker {
@@ -387,7 +405,7 @@ section {
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #b4712a;
+  color: #d29a4b;
   margin-bottom: 14px;
 }
 
@@ -401,16 +419,16 @@ section {
 }
 
 .specs li {
-  border: 1px solid #e3dac8;
-  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid #3a352e;
+  background: rgba(30, 28, 26, 0.85);
   border-radius: 999px;
   padding: 8px 14px;
   font-size: 13.5px;
-  color: #4d463d;
+  color: #cfc6b4;
 }
 
 .specs li b {
-  color: #1a1512;
+  color: #f3ede0;
   font-weight: 700;
 }
 
@@ -424,7 +442,7 @@ section {
 
 .note-line {
   font-size: 13.5px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .scroll-hint {
@@ -435,20 +453,73 @@ section {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .scroll-hint::after {
   content: "";
   width: 1.5px;
   height: 34px;
-  background: #b4712a;
+  background: #d29a4b;
   display: inline-block;
 }
 
-/* ---------- lower sections (solid white, cover the pinned stage) ---------- */
+/* Beat 1's animated progress dot: pulses so the first beat reads as
+   alive and waiting for the thumb. */
+.beat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d29a4b;
+  flex: 0 0 auto;
+  animation: dot-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.75);
+  }
+}
+
+/* Beat 2's accent pill: its fill scales with the scroll across the
+   chocolate window (driven by the master timeline), so the pill visibly
+   reacts to the thumb. */
+.beat-pill {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #4a3a22;
+  border-radius: 999px;
+  padding: 9px 16px;
+  margin-top: 16px;
+  display: inline-flex;
+}
+
+.beat-pill-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(210, 154, 75, 0.28);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.beat-pill-label {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e8c88f;
+}
+
+/* ---------- lower sections ---------- */
 .lower {
-  background: #ffffff;
+  background: #161616;
   position: relative;
   z-index: 20;
 }
@@ -464,19 +535,25 @@ section {
 
 .section-head h2 {
   font-size: clamp(2.25rem, 6vw, 3.75rem);
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .section-head p {
   margin-top: 14px;
   font-size: 17px;
-  color: #4d463d;
+  color: #a89d8a;
+}
+
+.flavor-sub {
+  color: #a89d8a;
+  margin-bottom: 8px;
+  max-width: 560px;
 }
 
 /* stats */
 .stats {
-  border-top: 1px solid #ece5d9;
-  border-bottom: 1px solid #ece5d9;
+  border-top: 1px solid #2e2a26;
+  border-bottom: 1px solid #2e2a26;
   padding: 44px 0;
 }
 
@@ -492,14 +569,14 @@ section {
   font-size: clamp(1.9rem, 4vw, 2.75rem);
   font-weight: 800;
   line-height: 1;
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .stat span {
   display: block;
   margin-top: 8px;
   font-size: 14px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 /* ingredients */
@@ -516,7 +593,7 @@ section {
   display: flex;
   gap: 18px;
   padding: 22px 0;
-  border-bottom: 1px solid #ece5d9;
+  border-bottom: 1px solid #2e2a26;
   align-items: baseline;
 }
 
@@ -524,7 +601,7 @@ section {
   font-family: "Newsreader", Georgia, serif;
   font-size: 15px;
   font-weight: 700;
-  color: #b4712a;
+  color: #d29a4b;
 }
 
 .ing-list b {
@@ -532,12 +609,12 @@ section {
   font-family: "Newsreader", Georgia, serif;
   font-size: 21px;
   font-weight: 800;
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .ing-list span {
   font-size: 14.5px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 /* flavours + builder */
@@ -548,10 +625,10 @@ section {
 }
 
 .card {
-  border: 1px solid #e9e1d2;
+  border: 1px solid #2e2a26;
   border-radius: 18px;
   overflow: hidden;
-  background: #ffffff;
+  background: #1e1c1a;
   display: flex;
   flex-direction: column;
 }
@@ -560,7 +637,7 @@ section {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  background: #faf6ef;
+  background: #241f1a;
 }
 
 .card-body {
@@ -585,13 +662,13 @@ section {
 .kcal {
   font-size: 13px;
   font-weight: 700;
-  color: #b4712a;
+  color: #d29a4b;
   white-space: nowrap;
 }
 
 .card-body p {
   font-size: 15px;
-  color: #4d463d;
+  color: #a89d8a;
 }
 
 .tags {
@@ -603,15 +680,15 @@ section {
 .tag {
   font-size: 12.5px;
   font-weight: 600;
-  background: #faf3e6;
-  color: #7a5a28;
+  background: #2b251c;
+  color: #d29a4b;
   border-radius: 999px;
   padding: 5px 11px;
 }
 
 .tag.plain {
-  background: #f4f1ea;
-  color: #6b6259;
+  background: #26221d;
+  color: #8a7f6d;
 }
 
 .stepper {
@@ -619,7 +696,7 @@ section {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #f0e9db;
+  border-top: 1px solid #2e2a26;
   padding-top: 16px;
 }
 
@@ -628,7 +705,7 @@ section {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .stepper .ctl {
@@ -641,9 +718,9 @@ section {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1.5px solid #d8cdb8;
-  background: #ffffff;
-  color: #1a1512;
+  border: 1.5px solid #4a443c;
+  background: transparent;
+  color: #f3ede0;
   font-size: 20px;
   line-height: 1;
   display: inline-flex;
@@ -653,9 +730,9 @@ section {
 }
 
 .step-btn.plus {
-  background: #1a1512;
-  border-color: #1a1512;
-  color: #ffffff;
+  background: #d29a4b;
+  border-color: #d29a4b;
+  color: #161616;
 }
 
 .step-btn:disabled {
@@ -682,15 +759,15 @@ section {
 }
 
 .size-toggle button {
-  border: 1.5px solid #e3dac8;
-  background: #ffffff;
+  border: 1.5px solid #3a352e;
+  background: #1e1c1a;
   border-radius: 14px;
   padding: 16px 18px;
   text-align: left;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .size-toggle button strong {
@@ -701,20 +778,20 @@ section {
 
 .size-toggle button span {
   font-size: 13.5px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .size-toggle button.active {
-  border-color: #1a1512;
-  background: #faf6ef;
+  border-color: #d29a4b;
+  background: #241f1a;
 }
 
 .box-summary {
   margin-top: 28px;
-  border: 1px solid #e9e1d2;
+  border: 1px solid #2e2a26;
   border-radius: 18px;
   padding: 24px;
-  background: #fffdf9;
+  background: #1b1917;
 }
 
 .slots {
@@ -727,23 +804,23 @@ section {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1.5px solid #ddd2c0;
+  border: 1.5px solid #4a443c;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  color: #ffffff;
-  background: #ffffff;
+  color: #161616;
+  background: transparent;
 }
 
 .slot.filled {
-  background: #b4712a;
-  border-color: #b4712a;
+  background: #d29a4b;
+  border-color: #d29a4b;
 }
 
 .box-bar-track {
   height: 6px;
-  background: #f0e9db;
+  background: #2e2a26;
   border-radius: 999px;
   margin-top: 16px;
   overflow: hidden;
@@ -751,7 +828,7 @@ section {
 
 .box-bar {
   height: 100%;
-  background: #b4712a;
+  background: #d29a4b;
   border-radius: 999px;
   transition: width 0.25s ease;
 }
@@ -773,7 +850,7 @@ section {
 
 .box-empty {
   font-size: 15px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .box-total {
@@ -782,7 +859,7 @@ section {
   align-items: baseline;
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid #ece5d9;
+  border-top: 1px solid #2e2a26;
   font-weight: 800;
   font-size: 17px;
 }
@@ -799,7 +876,7 @@ section {
 }
 
 .step {
-  border-top: 2px solid #1a1512;
+  border-top: 2px solid #d29a4b;
   padding-top: 20px;
 }
 
@@ -807,7 +884,7 @@ section {
   font-family: "Newsreader", Georgia, serif;
   font-size: 15px;
   font-weight: 700;
-  color: #b4712a;
+  color: #d29a4b;
 }
 
 .step h3 {
@@ -818,7 +895,7 @@ section {
 .step p {
   margin-top: 10px;
   font-size: 15px;
-  color: #4d463d;
+  color: #a89d8a;
 }
 
 /* testimonials */
@@ -829,10 +906,10 @@ section {
 }
 
 .quote {
-  border: 1px solid #e9e1d2;
+  border: 1px solid #2e2a26;
   border-radius: 18px;
   padding: 26px;
-  background: #fffdf9;
+  background: #1b1917;
 }
 
 .quote p {
@@ -840,7 +917,7 @@ section {
   font-size: 21px;
   font-weight: 600;
   line-height: 1.35;
-  color: #1a1512;
+  color: #f3ede0;
 }
 
 .quote cite {
@@ -850,14 +927,14 @@ section {
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 /* footer */
 .site-footer {
-  border-top: 1px solid #ece5d9;
+  border-top: 1px solid #2e2a26;
   padding: 56px 0 40px;
-  background: #ffffff;
+  background: #161616;
 }
 
 .footer-inner {
@@ -872,7 +949,7 @@ section {
   margin-top: 12px;
   max-width: 420px;
   font-size: 15px;
-  color: #6b6259;
+  color: #8a7f6d;
 }
 
 .footer-links {
@@ -884,17 +961,17 @@ section {
 .footer-links a {
   font-weight: 600;
   font-size: 15px;
-  color: #3d362e;
+  color: #cfc6b4;
 }
 
 .footer-links a:hover {
-  color: #b4712a;
+  color: #d29a4b;
 }
 
 .footer-small {
   margin-top: 36px;
   font-size: 13px;
-  color: #8a8175;
+  color: #6e6557;
 }
 
 /* modal */
@@ -902,7 +979,7 @@ section {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(26, 21, 18, 0.45);
+  background: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -910,7 +987,7 @@ section {
 }
 
 .modal {
-  background: #ffffff;
+  background: #1e1c1a;
   border-radius: 18px;
   padding: 30px 28px;
   max-width: 480px;
@@ -926,12 +1003,12 @@ section {
 .modal p {
   margin-top: 12px;
   font-size: 15px;
-  color: #4d463d;
+  color: #a89d8a;
 }
 
 .modal-sub {
   font-weight: 600;
-  color: #1a1512 !important;
+  color: #f3ede0 !important;
 }
 
 .modal-lines {
@@ -940,8 +1017,8 @@ section {
 
 .modal-note {
   font-size: 13.5px !important;
-  color: #6b6259 !important;
-  background: #faf6ef;
+  color: #8a7f6d !important;
+  background: #26221d;
   border-radius: 10px;
   padding: 12px 14px;
   margin-top: 18px !important;
@@ -965,55 +1042,70 @@ section {
     display: none;
   }
 
-  /* Mobile: ONE frame — the canvas spans the stage (product smaller,
-     upper part) and the headline is an overlay ON its lower area, in
-     front of it, so product and text share the same frame and read as
-     one composition. The frames have a white background, so the text
-     sits in the canvas's empty lower area, above the canvas. */
+  /* Mobile: ONE frame — the canvas spans the whole sticky stage and the
+     text beats frame the cookie: headline ABOVE it, copy BELOW it, so
+     the words and the product share one frame and the cookie's centre is
+     never blocked. The frames have a dark background matching the page,
+     so the text sits on the page, not on the video. */
   .seq-canvas {
-    top: 64px;
-    width: 75%;
-    height: calc(100svh - 64px);
-  }
-
-  .seq-overlay {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 0 20px 28px;
-    z-index: 2;
+    top: 0;
+    width: 100%;
+    height: 100%;
   }
 
   .seq-step {
-    top: 80px;
+    top: 78px;
     left: 20px;
   }
 
-  .seq-head,
+  /* Headline above the cookie. */
+  .seq-head {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 110px;
+    bottom: auto;
+    max-width: none;
+  }
+
+  /* Copy below the cookie. */
   .seq-copy {
-    position: static;
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 28px;
     max-width: none;
   }
 
   .seq-head {
-    margin-bottom: 12px;
+    margin-bottom: 0;
   }
 
   .seq-head h1,
   .seq-head h2 {
-    font-size: clamp(2rem, 9vw, 2.75rem);
+    font-size: 2.25rem;
+    line-height: 1.02;
   }
 
   .seq-head p {
-    font-size: 15px;
+    font-size: 16px;
     margin-top: 10px;
   }
 
   .seq-copy p {
-    font-size: 14.5px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .kicker {
+    margin-bottom: 10px;
   }
 
   .specs {
+    margin-top: 12px;
+  }
+
+  .beat-pill {
     margin-top: 12px;
   }
 

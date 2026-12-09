@@ -29,13 +29,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link
           rel="preload"
           as="image"
-          href="/frames/frame_0001_v4.webp"
+          href="/frames/frame_0001.webp"
           fetchPriority="high"
         />
-        <link rel="preload" as="image" href="/frames/frame_0002_v4.webp" />
-        <link rel="preload" as="image" href="/frames/frame_0003_v4.webp" />
-        <link rel="preload" as="image" href="/frames/frame_0004_v4.webp" />
-        <link rel="preload" as="image" href="/frames/frame_0005_v4.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0002.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0003.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0004.webp" />
+        <link rel="preload" as="image" href="/frames/frame_0005.webp" />
       </head>
       <body>
         <SmoothScrollProvider>

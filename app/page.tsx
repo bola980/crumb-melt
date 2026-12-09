@@ -5,7 +5,7 @@ import { scrollToId } from "@/components/SiteNav";
 
 // Module-level so ScrollSequence's effect never re-runs.
 const framePath = (i: number) =>
-  `/frames/frame_${String(i + 1).padStart(4, "0")}_v4.webp`;
+  `/frames/frame_${String(i + 1).padStart(4, "0")}.webp`;
 
 function Specs({ items }: { items: [string, string][] }) {
   return (
@@ -22,56 +22,45 @@ function Specs({ items }: { items: [string, string][] }) {
 export default function Home() {
   return (
     <main id="top">
-      <ScrollSequence frameCount={90} framePath={framePath}>
-        {/* 1 — Hero */}
-        <div className="seq-overlay seq-overlay--hero" aria-label="Made to melt">
+      <ScrollSequence frameCount={100} framePath={framePath}>
+        {/* 1 — Honey Graham Base (0.00–0.22) */}
+        <div className="seq-overlay seq-overlay--hero" aria-label="Honey graham base">
           <div className="seq-head">
-            <span className="kicker">Warm small-batch cookies</span>
+            <span className="kicker">Step 01 · The Base</span>
             <h1>
-              Made to <em>melt,</em>
+              Honey graham, <em>first.</em>
             </h1>
           </div>
           <div className="seq-copy">
             <p>
-              One chocolate chip cookie, rebuilt as the ultimate s&rsquo;mores.
-              It starts as a single cookie — keep scrolling and watch
-              chocolate, marshmallow and a second cookie turn it into the
-              stack.
+              Everything stands on a honey graham — honey-baked, edges
+              caramelised. One cookie, and it&rsquo;s already the whole
+              foundation. Keep scrolling and watch it become the stack.
             </p>
-            <div className="cta-row">
-              <button
-                type="button"
-                className="btn btn-dark"
-                onClick={() => scrollToId("#builder")}
-              >
-                Build Your Box
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => scrollToId("#craft")}
-              >
-                Watch it stack
-              </button>
-            </div>
-            <span className="scroll-hint">Scroll — watch it stack</span>
+            <span className="scroll-hint">
+              <span className="beat-dot" aria-hidden="true" />
+              Scroll — watch it stack
+            </span>
           </div>
         </div>
 
-        {/* 2 — Layer 01 */}
-        <div className="seq-overlay" aria-label="Dark at heart">
+        {/* 2 — 72% Melted Belgian Dark (0.25–0.48) */}
+        <div className="seq-overlay" aria-label="72 percent melted Belgian dark">
           <div className="seq-head">
-            <span className="kicker">Layer 01 · The Base &amp; The Dark</span>
+            <span className="kicker">Step 02 · The Dark</span>
             <h2>
-              Dark at <em>heart,</em>
+              72% melted <em>Belgian dark.</em>
             </h2>
           </div>
           <div className="seq-copy">
             <p>
-              Everything stands on a honey graham base with the chocolate
-              already spread — a full disc of 72% Belgian dark, warm and
-              pooled in every crack of the graham.
+              Chocolate pours in warm — a full disc of 72% Belgian dark,
+              pooled into every crack of the graham. Poured, never chipped.
             </p>
+            <div className="beat-pill" aria-hidden="true">
+              <span className="beat-pill-fill" />
+              <span className="beat-pill-label">72% cacao · poured warm</span>
+            </div>
             <Specs
               items={[
                 ["Base", "honey graham, honey-baked"],
@@ -82,12 +71,12 @@ export default function Home() {
           </div>
         </div>
 
-        {/* 3 — Layer 02 */}
-        <div className="seq-overlay" aria-label="Toasted to perfection">
+        {/* 3 — Torched Marshmallow (0.50–0.72) */}
+        <div className="seq-overlay" aria-label="Torched marshmallow">
           <div className="seq-head">
-            <span className="kicker">Layer 02 · The Torch</span>
+            <span className="kicker">Step 03 · The Torch</span>
             <h2>
-              Toasted to <em>perfection,</em>
+              Torched <em>marshmallow.</em>
             </h2>
           </div>
           <div className="seq-copy">
@@ -106,12 +95,12 @@ export default function Home() {
           </div>
         </div>
 
-        {/* 4 — Layer 03 */}
-        <div className="seq-overlay" aria-label="The perfect stack">
+        {/* 4 — The Finished Stack (0.75–1.00) */}
+        <div className="seq-overlay" aria-label="The finished stack">
           <div className="seq-head">
-            <span className="kicker">Layer 03 · The Cap</span>
+            <span className="kicker">Step 04 · The Stack</span>
             <h2>
-              The perfect <em>stack,</em>
+              The finished <em>stack.</em>
             </h2>
           </div>
           <div className="seq-copy">
@@ -119,54 +108,6 @@ export default function Home() {
               One final cookie goes on warm — brown butter chocolate chip,
               Maldon flakes on top — and presses the whole stack together.
               Four layers, one bite, zero shortcuts.
-            </p>
-            <Specs
-              items={[
-                ["Cap", "brown butter choc chip"],
-                ["Salt", "Maldon flakes"],
-                ["Build", "four layers, by hand"],
-              ]}
-            />
-          </div>
-        </div>
-
-        {/* 5 — Texture */}
-        <div className="seq-overlay" aria-label="Feel the melt">
-          <div className="seq-head">
-            <span className="kicker">The Texture</span>
-            <h2>
-              Feel the <em>melt,</em>
-            </h2>
-          </div>
-          <div className="seq-copy">
-            <p>
-              Split it and the centre gives: chocolate gloss, marshmallow
-              pull, graham crunch holding the edges. Warm isn&rsquo;t a serving
-              suggestion — it&rsquo;s the whole point.
-            </p>
-            <Specs
-              items={[
-                ["Centre", "molten"],
-                ["Edge", "graham crunch"],
-                ["Serve", "warm, always"],
-              ]}
-            />
-          </div>
-        </div>
-
-        {/* 6 — Reveal */}
-        <div className="seq-overlay" aria-label="Impossible to resist">
-          <div className="seq-head">
-            <span className="kicker">The Reveal</span>
-            <h2>
-              Impossible to <em>resist.</em>
-            </h2>
-          </div>
-          <div className="seq-copy">
-            <p>
-              That&rsquo;s the stack — baked at 6 AM, gone by the weekend.
-              Build your box below: six or twelve, mixed any way you like,
-              still warm when it lands.
             </p>
             <div className="cta-row">
               <OrderSixButton />
@@ -279,13 +220,7 @@ export default function Home() {
             >
               Build your box
             </h3>
-            <p
-              style={{
-                color: "#4d463d",
-                marginBottom: "8px",
-                maxWidth: "560px",
-              }}
-            >
+            <p className="flavor-sub">
               One flat price per box. Fill every slot, then review before
               checkout.
             </p>
