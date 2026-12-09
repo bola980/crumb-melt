@@ -5,7 +5,7 @@ import { scrollToId } from "@/components/SiteNav";
 
 // Module-level so ScrollSequence's effect never re-runs.
 const framePath = (i: number) =>
-  `/frames/frame_${String(i + 1).padStart(4, "0")}_v3.webp`;
+  `/frames/frame_${String(i + 1).padStart(4, "0")}_v4.webp`;
 
 function Specs({ items }: { items: [string, string][] }) {
   return (
