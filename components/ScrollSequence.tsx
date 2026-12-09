@@ -271,9 +271,27 @@ export default function ScrollSequence({
         ".seq-overlay",
         container
       );
-      // Only the first beat is visible at load; the rest fade in on the timeline.
-      gsap.set(overlays, { autoAlpha: 0 });
-      if (overlays[0]) gsap.set(overlays[0], { autoAlpha: 1 });
+      // The overlay is only a positioning container — it stays visible
+      // and the HEAD and COPY inside it swap independently (see
+      // HANDOVER below). The CSS first-paint opacity (0, hero 1) is
+      // overridden by this inline autoAlpha, so all four containers are
+      // live and only their children control what you see.
+      gsap.set(overlays, { autoAlpha: 1, y: 0 });
+      // Per-part initial state: beat 1's head + copy are visible on
+      // load; every other beat's head + copy start hidden and 8px low,
+      // ready to rise in. (autoAlpha 0 also sets visibility hidden, so
+      // a hidden beat's CTA can never be clicked.)
+      const parts = overlays.map((ov) => ({
+        head: ov.querySelector<HTMLElement>(".seq-head"),
+        copy: ov.querySelector<HTMLElement>(".seq-copy"),
+      }));
+      parts.forEach((p, i) => {
+        const els = [p.head, p.copy].filter(
+          (el): el is HTMLElement => el !== null
+        );
+        if (i === 0) gsap.set(els, { autoAlpha: 1, y: 0 });
+        else gsap.set(els, { autoAlpha: 0, y: 8 });
+      });
 
       // ONE master timeline, ONE playhead: the frame tween, the progress
       // bar and every text beat live here, so a headline lands exactly
@@ -290,8 +308,9 @@ export default function ScrollSequence({
       // (index 10), the marshmallow enters at file frame 43 (index 42,
       // lands ~46–47), the cap enters at file frame 77 (index 76,
       // contacts frame 83). A handover BOUNDARY sits exactly on the
-      // entry frame — the incoming beat reaches full opacity the instant
-      // its layer appears — so no layer is ever visible during the
+      // entry frame — the incoming HEADLINE reaches full opacity at B,
+      // the instant its layer appears, and its copy follows a
+      // half-window later — so no layer is ever visible during the
       // previous beat's text. (The old boundaries 0.25/0.50/0.828 put
       // the pour, the marshmallow and the cap each a full beat early.)
       //   Beat 1 graham base:      frames 1–10 alone, chocolate starts 11
@@ -306,7 +325,7 @@ export default function ScrollSequence({
       const B1 = 10 / 99;
       const B2 = 42 / 99;
       const B3 = 76 / 99;
-      const WIN = 0.03; // handover window width (progress)
+      const WIN = 0.03; // handover lead: the outgoing head starts swapping WIN before the boundary (see HANDOVER)
       const tl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
@@ -342,76 +361,62 @@ export default function ScrollSequence({
         0
       );
 
-      // HANDOVER — a vertical WIPE, not an opacity cross-fade. Why: a
-      // pure opacity cross-fade at the same position puts two full beat
-      // columns on the exact same pixels (unreadable jumble), and a
-      // slide alone cannot fix it for multi-line headlines — the lines
-      // interleave and the glyphs still collide unless the slide is
-      // ~2x the line-height (74px mobile, ~154px desktop), which is
-      // frantic. The wipe guarantees the two beats NEVER share a pixel:
-      // the outgoing is clipped away from the bottom (its visible
-      // region shrinks upward) while the incoming is revealed from the
-      // bottom (its visible region grows upward), so at every instant
-      // the outgoing occupies [0, y_b] and the incoming [y_b, H] —
-      // disjoint regions whose union is the whole overlay, so there is
-      // NO blank beat either. A small y-slide (±12px) and an opacity
-      // fade ride on top for motion and softness; the clip does the
-      // separating, so the fade can never ghost two texts together.
-      // The boundary sweeps upward, matching the scroll direction.
-      // Only transform + opacity + clip-path are animated, never layout.
-      // Reverses cleanly: scrubbing back runs the wipe in reverse.
-      gsap.set(overlays, { clipPath: "inset(0% 0% 0% 0%)", y: 0 });
-      const wipeOut = (el: HTMLElement, at: number) =>
-        tl.to(
-          el,
-          {
-            autoAlpha: 0,
-            y: -12,
-            clipPath: "inset(0% 0% 100% 0%)",
-            duration: WIN,
-          },
-          at
-        );
-      const wipeIn = (el: HTMLElement, at: number) =>
+      // HANDOVER — a sequential slide+fade per part, NEVER a clip wipe.
+      // Why the wipe had to go: a vertical clip edge sweeping the whole
+      // overlay must cross the headline block and the copy block, and
+      // wherever it sits it slices whatever line it is on through the
+      // middle of its glyphs — and while it is inside the headline
+      // block, the outgoing headline (above the edge, dimmed) and the
+      // incoming headline (below it, bright) share the same block and
+      // read as one jumbled headline. Staggering the wipe only moves
+      // the slicing; it cannot remove it, because the edge still has to
+      // cross the text. So each part swaps on its own: the outgoing
+      // slides up 8px and fades out, and only once it is fully gone
+      // does the incoming slide up from 8px and fade in. Translation +
+      // fade can never slice a glyph, and because the swap is
+      // sequential the two headlines never share a block. The head and
+      // the copy swap on OFFSET windows (head first, copy a half-window
+      // later), so at every instant at least one part is fully visible
+      // and there is NO blank beat: while the head is swapping, the
+      // copy is still there, and while the copy is swapping, the new
+      // head is already in. The 8px slide is small enough that the
+      // incoming head and the outgoing copy — which briefly coexist in
+      // the same desktop column — can never touch: both rise at the
+      // same rate, so their 18px gap never closes below 10px.
+      // Per boundary B the four parts run:
+      //   out head [B-0.030, B-0.015], in head [B-0.015, B],
+      //   out copy [B-0.015, B],       in copy [B, B+0.015].
+      // The incoming head reaches full opacity exactly at B, so the
+      // step indicator (which flips at the entry frame) still matches
+      // the headline you are reading.
+      const HW = 0.015; // per-part swap window (timeline progress)
+      const partOut = (el: HTMLElement | null, at: number) => {
+        if (!el) return;
+        tl.to(el, { autoAlpha: 0, y: -8, duration: HW }, at);
+      };
+      const partIn = (el: HTMLElement | null, at: number) => {
+        if (!el) return;
         tl.fromTo(
           el,
-          {
-            autoAlpha: 0,
-            y: 12,
-            clipPath: "inset(100% 0% 0% 0%)",
-          },
-          {
-            autoAlpha: 1,
-            y: 0,
-            clipPath: "inset(0% 0% 0% 0%)",
-            duration: WIN,
-          },
+          { autoAlpha: 0, y: 8 },
+          { autoAlpha: 1, y: 0, duration: HW, immediateRender: false },
           at
         );
-
-      // At each boundary the outgoing wipes out and the incoming wipes
-      // in on the SAME [B-WIN, B] window — the swap completes exactly
-      // when the new layer appears.
-      // Beat 1 (0.00–0.101): visible on load, wipes out [0.071, 0.101].
-      if (overlays[0]) wipeOut(overlays[0], B1 - WIN);
-      // Beat 2 (0.101–0.424): wipes in as the chocolate starts pouring,
-      // wipes out [0.394, 0.424] as the marshmallow enters.
-      if (overlays[1]) {
-        wipeIn(overlays[1], B1 - WIN);
-        wipeOut(overlays[1], B2 - WIN);
-      }
-      // Beat 3 (0.424–0.768): wipes in as the marshmallow enters,
-      // wipes out [0.738, 0.768] as the cap enters.
-      if (overlays[2]) {
-        wipeIn(overlays[2], B2 - WIN);
-        wipeOut(overlays[2], B3 - WIN);
-      }
-      // Beat 4 (0.768–1.00): wipes in as the cap enters and reaches
-      // full opacity exactly when the cap is descending; it is fully
-      // present when the cap contacts (frame 83) and locks as the stack
-      // settles. The CTA lives inside this beat and stays locked at the
-      // end of the track.
-      if (overlays[3]) wipeIn(overlays[3], B3 - WIN);
+      };
+      const handover = (out: number, inn: number, B: number) => {
+        partOut(parts[out]?.head ?? null, B - 2 * HW);
+        partIn(parts[inn]?.head ?? null, B - HW);
+        partOut(parts[out]?.copy ?? null, B - HW);
+        partIn(parts[inn]?.copy ?? null, B);
+      };
+      // Beat 1 (0.00–0.101): visible on load, swaps out [0.071, 0.101].
+      handover(0, 1, B1);
+      // Beat 2 (0.101–0.424): swaps in as the chocolate starts pouring,
+      // swaps out [0.394, 0.424] as the marshmallow enters.
+      handover(1, 2, B2);
+      // Beat 3 (0.424–0.768): swaps in as the marshmallow enters,
+      // swaps out [0.738, 0.768] as the cap enters.
+      handover(2, 3, B3);
 
       // Beat 2's accent pill fills with the scroll across its window
       // (0.101–0.394, while beat 2 is fully visible), so the pill
