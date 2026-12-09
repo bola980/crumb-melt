@@ -262,6 +262,16 @@ section {
   inset: 0;
   pointer-events: none;
   opacity: 0;
+  /* ONE text column per beat: headline + copy are flex children of the
+     overlay, so they stack in normal flow and can never overlap each
+     other or run off the viewport edge. Desktop centres the column
+     vertically on the LEFT (the words sit beside the cookie, on the
+     video); mobile spreads them — headline at the top, copy at the
+     bottom — framing the cookie in the same frame. */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 40px;
 }
 
 /* First paint (before GSAP takes over): only the first beat shows. */
@@ -333,19 +343,18 @@ section {
   color: #d29a4b;
 }
 
-/* Desktop: headline bottom-left, supporting copy bottom-right — both
-   below the cookie, which sits upper-middle. */
+/* Desktop: headline + copy in ONE left column beside the cookie.
+   The column width is bounded by the viewport (34vw) so the headline
+   wraps cleanly and never runs off the right edge or into the copy. */
 .seq-head {
-  position: absolute;
-  left: 40px;
-  bottom: 48px;
-  max-width: 620px;
+  max-width: min(440px, 34vw);
 }
 
 .seq-head h1,
 .seq-head h2 {
   font-size: clamp(2.25rem, 5vw, 4rem);
   color: #f3ede0;
+  overflow-wrap: break-word;
 }
 
 .seq-head p {
@@ -357,10 +366,8 @@ section {
 }
 
 .seq-copy {
-  position: absolute;
-  right: 40px;
-  bottom: 48px;
-  max-width: 400px;
+  max-width: min(440px, 34vw);
+  margin-top: 18px;
 }
 
 .seq-copy p {
@@ -381,22 +388,13 @@ section {
   margin-top: 18px;
 }
 
-/* Soft radial fade mask for the scrubber canvas: fades the outer edges
-   to transparent so no hard frame edge can survive at the canvas
-   boundary. The frame background already matches the page (#161616),
-   so the mask is a second layer of insurance — the cookie reads as a
-   real 3D object floating directly on the page. */
+/* No CSS mask on the scrubber canvas: the blend is done in-canvas
+   (an elliptical destination-in fade computed from the same draw rect
+   as the video), so the fade can never drift from the video. A CSS
+   mask centred on the stage would double-fade the product. */
 .scrub-canvas {
-  -webkit-mask-image: radial-gradient(
-    ellipse 78% 78% at 50% 50%,
-    black 65%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    ellipse 78% 78% at 50% 50%,
-    black 65%,
-    transparent 100%
-  );
+  mask-image: none;
+  -webkit-mask-image: none;
 }
 
 .kicker {
@@ -1045,12 +1043,18 @@ section {
   /* Mobile: ONE frame — the canvas spans the whole sticky stage and the
      text beats frame the cookie: headline ABOVE it, copy BELOW it, so
      the words and the product share one frame and the cookie's centre is
-     never blocked. The frames have a dark background matching the page,
-     so the text sits on the page, not on the video. */
+     never blocked. The video is zoomed in and blended (in-canvas fade),
+     so the whole dark stage is one continuous field — the text sits on
+     the video's dark surround, not in a separate zone below a box. */
   .seq-canvas {
     top: 0;
     width: 100%;
     height: 100%;
+  }
+
+  .seq-overlay {
+    justify-content: space-between;
+    padding: 110px 20px 28px;
   }
 
   .seq-step {
@@ -1060,25 +1064,14 @@ section {
 
   /* Headline above the cookie. */
   .seq-head {
-    position: absolute;
-    left: 20px;
-    right: 20px;
-    top: 110px;
-    bottom: auto;
     max-width: none;
+    margin-bottom: 0;
   }
 
   /* Copy below the cookie. */
   .seq-copy {
-    position: absolute;
-    left: 20px;
-    right: 20px;
-    bottom: 28px;
     max-width: none;
-  }
-
-  .seq-head {
-    margin-bottom: 0;
+    margin-top: 0;
   }
 
   .seq-head h1,

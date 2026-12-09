@@ -20,6 +20,7 @@ const PROD_X0 = 0.02;
 const PROD_X1 = 0.76;
 const PROD_XC = 0.46;
 const PROD_YC = 0.6;
+const PROD_W = PROD_X1 - PROD_X0; // 0.74 — product width as a fraction of the frame
 
 export default function ScrollSequence({
   frameCount,
@@ -102,42 +103,66 @@ export default function ScrollSequence({
       const ch = canvas.height;
       ctx.clearRect(0, 0, cw, ch);
 
-      // object-contain scale, then a zoom: desktop keeps contain (the
-      // stage is wide), mobile zooms 1.3x so the cookie is big, not a
-      // postage stamp. The frame background matches the page background
-      // (#161616), so the frame edges are invisible at any scale.
-      const zoom = isDesktop ? 1.0 : 1.3;
-      const scale =
-        Math.min(cw / img.naturalWidth, ch / img.naturalHeight) * zoom;
+      // ZOOMED BASE LAYER — the video is the base layer, full-bleed and
+      // zoomed in, not a postage stamp in a rectangle. Scale so the
+      // COOKIE (product) is a target fraction of the stage width, then
+      // anchor the product centre at (tx, ty). Desktop puts the product
+      // right of centre (tx 0.75) so the words have a clear column on
+      // the left; mobile centres it (tx 0.5) and lets it bleed off the
+      // sides (a close-up). Desktop ty is raised until the frame's
+      // bottom edge (the lit floor) clears the stage, so it can never
+      // draw a hard horizontal line; mobile keeps the product centred
+      // and relies on the blend below.
+      const targetProdW = isDesktop ? 0.68 : 1.02;
+      const scale = (targetProdW * cw) / (PROD_W * img.naturalWidth);
       const drawW = img.naturalWidth * scale;
       const drawH = img.naturalHeight * scale;
-
-      // Centre the PRODUCT (not the frame) horizontally. The product
-      // sits left-of-centre in the frame (x 0.02–0.76), so centring the
-      // frame would push the cookie left. Clamp so the whole product
-      // stays inside the canvas with an 8px margin; if the product is
-      // wider than the canvas, just centre it and accept a slight crop.
-      const centeredX = cw / 2 - PROD_XC * drawW;
-      const minX = 8 - PROD_X0 * drawW;
-      const maxX = cw - 8 - PROD_X1 * drawW;
-      const offsetX =
-        minX > maxX
-          ? centeredX
-          : Math.max(minX, Math.min(maxX, centeredX));
-
-      // Anchor the product's vertical centre (frame y 0.60) at 38%
-      // (desktop) / 45% (mobile) of the stage height, so the cookie sits
-      // upper-middle and the beat block below it never overlaps it.
-      // Mobile is 45% (not 40%) so the frame's top edge — and the
-      // chocolate stream that enters from it during the pour — clears
-      // the bottom of the two-line beat-2 headline; otherwise the stream
-      // crosses the headline text. The finished stack's bottom then
-      // lands at ~76% of the stage, leaving the bottom quarter clear
-      // for text.
-      const targetY = (isDesktop ? 0.38 : 0.45) * ch;
-      const offsetY = targetY - PROD_YC * drawH;
-
+      const tx = isDesktop ? 0.75 : 0.5;
+      const minTy = 1 - 0.4 * (drawH / ch) + 0.01;
+      const ty = isDesktop ? Math.max(0.67, minTy) : 0.5;
+      const offsetX = tx * cw - PROD_XC * drawW;
+      const offsetY = ty * ch - PROD_YC * drawH;
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+      // BLEND — elliptical fade centred on the product, opaque over the
+      // cookie, dissolving to transparent at the image edges, so the
+      // video melts into the #161616 page and there is NO visible
+      // square. Computed from the same draw rect as the image, so it
+      // can never drift from the video. (The old CSS radial mask on the
+      // canvas is removed — this is the blend now.)
+      const cx = offsetX + PROD_XC * drawW;
+      const cy = offsetY + PROD_YC * drawH;
+      const rx = 0.56 * drawW;
+      const ry = 0.62 * drawH;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.translate(cx, cy);
+      ctx.scale(rx, ry);
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      grad.addColorStop(0, "rgba(0,0,0,1)");
+      grad.addColorStop(0.8, "rgba(0,0,0,1)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+
+      // BOTTOM EDGE — the cookie itself ends at ~0.87 of the frame
+      // height in every frame (measured); below that is only the lit
+      // floor. Fade that floor strip to transparent so the image's
+      // bottom edge can never draw a hard horizontal line (on mobile
+      // the bottom edge is on-screen). The fade starts just below the
+      // cookie (0.88), so the cookie is never touched, and it leaves
+      // the top — and the chocolate stream pouring in from it — alone.
+      const fadeStartY = offsetY + 0.88 * drawH;
+      const fadeEndY = offsetY + drawH;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-in";
+      const bg = ctx.createLinearGradient(0, fadeStartY, 0, fadeEndY);
+      bg.addColorStop(0, "rgba(0,0,0,1)");
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.restore();
     };
 
     const sizeCanvas = () => {
